@@ -7,6 +7,9 @@ import { AboutPage } from '../pages/AboutPage';
 import { DictionaryPage } from '../pages/DictionaryPage';
 import { getPoseTargets, hasPose } from '../components/avatar/poses';
 import { AiTutorPage } from '../pages/AiTutorPage';
+import { LiveTranslatorPage } from '../pages/LiveTranslatorPage';
+import { TwoWayConversationPage } from '../pages/TwoWayConversationPage';
+import { getIslDriveFoldersForText } from '../data/islDriveLibrary';
 import { AppLayout } from '../components/layout/AppLayout';
 import { HeroCalibration } from '../components/animations/HeroCalibration';
 import { SectionTransition } from '../components/animations/SectionTransition';
@@ -415,7 +418,9 @@ describe('HeroCalibration and SectionTransition animations', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/ISL Focus Active|ASL MODE ACTIVE/i)).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Indian Sign Language \(ISL\)|American Sign Language \(ASL\)/i).length
+    ).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('SignBridge AI')).toBeInTheDocument();
     expect(
       screen.getByText('Every Sign Matters. Every Voice Deserves to Be Heard.')
@@ -505,5 +510,39 @@ describe('HeroCalibration and SectionTransition animations', () => {
     expect(screen.getAllByText('All Dictionary Videos').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Folder A')).toBeInTheDocument();
     expect(screen.getByText('Folder Z')).toBeInTheDocument();
+  });
+
+  it('supports ISL mode and Drive video lookups across Live Translator, Sign Academy, and Two-Way Chat', () => {
+    const folders = getIslDriveFoldersForText('Hello water');
+    expect(folders.map((f) => f.folder.folderName)).toEqual(['H', 'W']);
+
+    const { unmount: unmountTranslator } = render(
+      <MemoryRouter>
+        <LiveTranslatorPage />
+      </MemoryRouter>
+    );
+    expect(
+      screen.getByText(/Indian Sign Language \(ISL\) • Drive Video Library & Custom Calibration/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('Browse 27 ISL Drive Folders')).toBeInTheDocument();
+    unmountTranslator();
+
+    const { unmount: unmountTutor } = render(
+      <MemoryRouter>
+        <AiTutorPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('ISL Learning Academy')).toBeInTheDocument();
+    expect(screen.getByText('ASL Learning Academy')).toBeInTheDocument();
+    expect(screen.getByText(/ISL A–Z Video Folders \(26\)/i)).toBeInTheDocument();
+    unmountTutor();
+
+    render(
+      <MemoryRouter>
+        <TwoWayConversationPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('Real-Time Two-Way Conversation')).toBeInTheDocument();
+    expect(screen.getByText(/Hearing Person's Side \(Speech \/ Text → ISL\)/i)).toBeInTheDocument();
   });
 });

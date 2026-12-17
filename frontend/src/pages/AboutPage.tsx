@@ -24,7 +24,7 @@ export const AboutPage: React.FC = () => {
         <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-primary)] text-xs font-semibold uppercase tracking-wider">
             <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>Dual Mode · ISL Focus &amp; ASL Primary Recognition</span>
+            <span>Dual Language Support · Indian Sign Language (ISL) &amp; American Sign Language (ASL)</span>
           </div>
 
           <div className="space-y-2">

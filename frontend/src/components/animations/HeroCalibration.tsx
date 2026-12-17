@@ -281,8 +281,8 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
             <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
             <span>
               {signLanguage === 'isl'
-                ? 'ISL Focus Active • ASL Primary Recognition Ready'
-                : 'ASL MODE ACTIVE – Primary Recognition & ISL Video Hub'}
+                ? 'Indian Sign Language (ISL)'
+                : 'American Sign Language (ASL)'}
             </span>
           </div>
 
@@ -302,7 +302,7 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {mode === 'isl' ? 'ISL Focus' : 'ASL Primary'}
+                {mode}
               </button>
             ))}
           </div>
@@ -318,8 +318,8 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
           />
           <motion.h1
             {...textReveal(0.08)}
-            className="relative text-[42px] sm:text-[56px] lg:text-[68px] font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.02]"
-            style={{ textShadow: '0 0 32px rgba(214, 168, 79, 0.2)' }}
+            className="hero-brand-display relative text-[44px] sm:text-[58px] lg:text-[72px] font-extrabold text-[var(--text-primary)] leading-[1.04]"
+            style={{ textShadow: '0 0 32px rgba(214, 168, 79, 0.22)' }}
           >
             SignBridge AI
           </motion.h1>
@@ -336,10 +336,10 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
           {...textReveal(0.24)}
           className="text-[var(--text-secondary)] text-base sm:text-lg max-w-2xl leading-relaxed"
         >
-          Focused on <strong className="text-[var(--text-primary)]">Indian Sign Language (ISL)</strong> with a
-          searchable A–Z Google Drive video dictionary, paired with{' '}
-          <strong className="text-[var(--text-primary)]">American Sign Language (ASL)</strong> as the primary
-          real-time MediaPipe recognition engine ({signCount} signs, A–Z &amp; 0–10) and two-way live chat.
+          Supports <strong className="text-[var(--text-primary)]">Indian Sign Language (ISL)</strong> with a
+          searchable A–Z Google Drive video dictionary alongside{' '}
+          <strong className="text-[var(--text-primary)]">American Sign Language (ASL)</strong>{' '}
+          real-time MediaPipe recognition ({signCount} signs, A–Z &amp; 0–10) and two-way live chat.
         </motion.p>
 
         <div className="flex flex-wrap gap-3 pt-1">
@@ -422,7 +422,7 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
               Sign Standards
             </p>
             <p className="text-lg font-bold text-[var(--text-primary)]">ISL + ASL</p>
-            <p className="text-[11px] text-[var(--text-secondary)]">ISL focus &amp; ASL primary AI</p>
+            <p className="text-[11px] text-[var(--text-secondary)]">Indian &amp; American Sign Language</p>
           </div>
           <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/90 p-3.5 space-y-0.5">
             <p className="text-[11px] uppercase tracking-wider text-[var(--accent-primary)] font-semibold">

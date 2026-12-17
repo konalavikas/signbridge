@@ -1,5 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Radio, Send, Trash2, Volume2, WifiOff } from 'lucide-react';
+import {
+  ExternalLink,
+  FolderOpen,
+  Mic,
+  MicOff,
+  Radio,
+  Send,
+  Trash2,
+  Volume2,
+  WifiOff,
+} from 'lucide-react';
 import { VoiceWaveform } from '../components/common/VoiceWaveform';
 import { WebcamSignCanvas } from '../components/camera/WebcamSignCanvas';
 import { RecognitionStatusPanel } from '../components/translator/RecognitionStatusPanel';
@@ -9,18 +19,28 @@ import { useTranslatorStore } from '../stores/useTranslatorStore';
 import { useConversationStore } from '../stores/useConversationStore';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { recognitionPipeline } from '../services/ai/signClassifier';
+import { indexedDbService } from '../services/indexedDbService';
 import { translateTextToAsl } from '../services/reverseTranslator';
 import { speechService } from '../services/speechService';
 import { ASL_DICTIONARY } from '../data/aslDictionary';
+import { getIslDriveFoldersForText } from '../data/islDriveLibrary';
 import type { FrameLandmarks, SignDictionaryEntry } from '../types/sign';
 
 export const TwoWayConversationPage: React.FC = () => {
   const { recognition, setRecognition, addToken, clearSentence, sentenceResult } =
     useTranslatorStore();
   const { messages, addMessage, clearMessages } = useConversationStore();
-  const { speech, recognition: recSettings, privacy, updatePrivacy } = useSettingsStore();
+  const {
+    signLanguage,
+    setSignLanguage,
+    speech,
+    recognition: recSettings,
+    privacy,
+    updatePrivacy,
+  } = useSettingsStore();
 
   const [hearingInput, setHearingInput] = useState('');
+  const [lastHearingReply, setLastHearingReply] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   const [activeReplaySigns, setActiveReplaySigns] = useState<SignDictionaryEntry[]>([]);
@@ -33,6 +53,10 @@ export const TwoWayConversationPage: React.FC = () => {
 
   useEffect(() => {
     recognitionPipeline.init();
+    indexedDbService
+      .getAllCalibrationSamples()
+      .then((samples) => recognitionPipeline.updateCalibratedSamples(samples))
+      .catch(() => {});
     return () => {
       wsRef.current?.close();
     };
@@ -76,6 +100,7 @@ export const TwoWayConversationPage: React.FC = () => {
           });
         } else if (data.sender === 'hearing_speaker' && data.originalText) {
           const reverse = translateTextToAsl(data.originalText);
+          setLastHearingReply(data.originalText);
           setActiveReplaySigns(reverse.matchedSigns);
           setActiveUnsupported(reverse.unsupportedTokens);
           await addMessage({
@@ -175,6 +200,7 @@ export const TwoWayConversationPage: React.FC = () => {
     if (!text) return;
 
     const reverse = translateTextToAsl(text);
+    setLastHearingReply(text);
     setActiveReplaySigns(reverse.matchedSigns);
     setActiveUnsupported(reverse.unsupportedTokens);
 
@@ -260,33 +286,64 @@ export const TwoWayConversationPage: React.FC = () => {
     }
   };
 
+  const activeIslFolders =
+    signLanguage === 'isl' && lastHearingReply
+      ? getIslDriveFoldersForText(lastHearingReply)
+      : [];
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold">Real-Time Two-Way Conversation</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            ASL Mode Active – Strictly American Sign Language · Split-screen communication: ASL-to-Speech on the left, Speech/Text-to-ASL on the right.
+          <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+            Real-Time Two-Way Conversation
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
+            {signLanguage === 'isl'
+              ? 'Indian Sign Language (ISL) — Calibrated gestures & Sign-to-Speech on the left; Speech/Text-to-ISL Drive videos & visual gloss replay on the right.'
+              : 'American Sign Language (ASL) — Split-screen communication: ASL-to-Speech on the left, Speech/Text-to-ASL on the right.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs">
+          <div
+            role="group"
+            aria-label="Conversation sign language mode"
+            className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-xs font-semibold"
+          >
+            {(['isl', 'asl'] as const).map((langMode) => (
+              <button
+                key={langMode}
+                type="button"
+                onClick={() => setSignLanguage(langMode)}
+                aria-pressed={signLanguage === langMode}
+                className={`px-3 py-1.5 rounded-lg uppercase transition-all ${
+                  signLanguage === langMode
+                    ? 'btn-gold-primary'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {langMode}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs">
             <input
               type="text"
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
               disabled={wsConnected}
               aria-label="Live WebSocket room ID"
-              className="w-32 bg-transparent text-slate-200 outline-none disabled:opacity-60"
+              className="w-32 bg-transparent text-[var(--text-primary)] outline-none disabled:opacity-60"
             />
             <button
               type="button"
               onClick={toggleWebSocketRoom}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition-all ${
                 wsConnected
-                  ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/40'
-                  : 'bg-blue-600 hover:bg-blue-500 text-white'
+                  ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/40'
+                  : 'btn-gold-primary'
               }`}
             >
               {wsConnected ? <Radio className="w-3.5 h-3.5 animate-pulse" /> : <WifiOff className="w-3.5 h-3.5" />}
@@ -294,7 +351,7 @@ export const TwoWayConversationPage: React.FC = () => {
             </button>
           </div>
 
-          <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-xs cursor-pointer">
+          <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)] cursor-pointer">
             <input
               type="checkbox"
               checked={privacy.saveHistoryLocally}
@@ -310,10 +367,10 @@ export const TwoWayConversationPage: React.FC = () => {
         {/* Deaf Signer's Side */}
         <section aria-label="Deaf Signer Workspace" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="px-3 py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-semibold inline-block">
-              Deaf Signer&apos;s Side (Sign → Speech)
+            <div className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] text-xs font-semibold inline-block">
+              Deaf Signer&apos;s Side ({signLanguage === 'isl' ? 'ISL / Sign → Speech' : 'ASL → Speech'})
             </div>
-            <div className="inline-flex rounded-xl border border-slate-700 bg-slate-900 p-0.5 text-[11px]">
+            <div className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-[11px]">
               <button
                 type="button"
                 onClick={() => {
@@ -322,8 +379,8 @@ export const TwoWayConversationPage: React.FC = () => {
                 }}
                 className={`px-2.5 py-1 rounded-lg font-semibold ${
                   recognitionMode === 'words'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'btn-gold-primary'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Words
@@ -336,11 +393,11 @@ export const TwoWayConversationPage: React.FC = () => {
                 }}
                 className={`px-2.5 py-1 rounded-lg font-semibold ${
                   recognitionMode === 'asl-alphabets'
-                    ? 'bg-sky-500 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'btn-gold-primary'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                ASL A–Z
+                {signLanguage === 'isl' ? 'A–Z' : 'ASL A–Z'}
               </button>
               <button
                 type="button"
@@ -350,8 +407,8 @@ export const TwoWayConversationPage: React.FC = () => {
                 }}
                 className={`px-2.5 py-1 rounded-lg font-semibold ${
                   recognitionMode === 'asl-numbers'
-                    ? 'bg-emerald-400 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'btn-gold-primary'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 1–10
@@ -365,35 +422,35 @@ export const TwoWayConversationPage: React.FC = () => {
 
         {/* Hearing Person's Side */}
         <section aria-label="Hearing Person Workspace" className="space-y-4">
-          <div className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold inline-block">
-            Hearing Person&apos;s Side (Speech / Text → ASL)
+          <div className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-500 text-xs font-semibold inline-block">
+            Hearing Person&apos;s Side ({signLanguage === 'isl' ? 'Speech / Text → ISL' : 'Speech / Text → ASL'})
           </div>
 
           <form
             onSubmit={handleHearingSend}
-            className="rounded-2xl border border-slate-700/60 bg-slate-900/70 p-5 space-y-4"
+            className="glass-card rounded-2xl p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <h2 className="font-semibold text-base text-white">Speak or Type Reply</h2>
+                <h2 className="font-semibold text-base text-[var(--text-primary)]">Speak or Type Reply</h2>
                 {isListening && <VoiceWaveform active label="Listening" />}
               </div>
               <button
                 type="button"
                 onClick={toggleSpeechToText}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
                   isListening
                     ? 'bg-rose-600 text-white animate-pulse'
-                    : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                    : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-primary)]'
                 }`}
               >
-                {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-[var(--accent-primary)]" />}
                 <span>{isListening ? 'Listening...' : 'Use Microphone'}</span>
               </button>
             </div>
 
             {micError && (
-              <div role="alert" className="text-xs px-3 py-2 rounded-lg bg-rose-950/80 text-rose-200">
+              <div role="alert" className="text-xs px-3 py-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-500">
                 {micError}
               </div>
             )}
@@ -402,20 +459,52 @@ export const TwoWayConversationPage: React.FC = () => {
               rows={3}
               value={hearingInput}
               onChange={(e) => setHearingInput(e.target.value)}
-              placeholder="Type or dictate a message (e.g., 'Hello, please wait, water is here')"
+              placeholder={
+                signLanguage === 'isl'
+                  ? "Type or dictate an ISL message (e.g., 'Hello, please help, water')"
+                  : "Type or dictate a message (e.g., 'Hello, please wait, water is here')"
+              }
               aria-label="Hearing person reply message"
-              className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500"
+              className="w-full rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70"
             />
 
             <button
               type="submit"
               disabled={!hearingInput.trim()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold"
+              className="btn-gold-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl disabled:opacity-40 text-xs font-semibold"
             >
               <Send className="w-4 h-4" />
-              <span>Send &amp; Show ASL Signs</span>
+              <span>
+                {signLanguage === 'isl' ? 'Send & Show ISL References' : 'Send & Show ASL Signs'}
+              </span>
             </button>
           </form>
+
+          {signLanguage === 'isl' && activeIslFolders.length > 0 && (
+            <div className="glass-card rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)]">
+                <FolderOpen className="w-4 h-4" />
+                <span>ISL Drive Video References for &ldquo;{lastHearingReply}&rdquo;</span>
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Open verified regional Indian Sign Language video folders for each keyword below (visual 3D gloss sequence follows below):
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {activeIslFolders.map(({ token, folder }) => (
+                  <a
+                    key={`${token}-${folder.srNo}`}
+                    href={folder.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)] hover:border-[var(--accent-primary)] text-xs font-semibold text-[var(--text-primary)]"
+                  >
+                    <span>Folder {folder.folderName} ({token})</span>
+                    <ExternalLink className="w-3 h-3 text-[var(--accent-primary)]" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
 
           <SignDemonstrationPlayer
             signs={activeReplaySigns}
@@ -426,11 +515,11 @@ export const TwoWayConversationPage: React.FC = () => {
       </div>
 
       {/* Unified Conversation Timeline */}
-      <section className="rounded-2xl border border-slate-700/60 bg-slate-900/70 p-5 space-y-4">
+      <section className="glass-card rounded-2xl p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-semibold text-base text-white">Conversation Timeline</h2>
-            <p className="text-xs text-slate-400">
+            <h2 className="font-semibold text-base text-[var(--text-primary)]">Conversation Timeline</h2>
+            <p className="text-xs text-[var(--text-secondary)]">
               {privacy.saveHistoryLocally
                 ? 'Saving locally to IndexedDB (opt-in enabled).'
                 : 'Session-only mode (not saved after closing).'}
@@ -440,7 +529,7 @@ export const TwoWayConversationPage: React.FC = () => {
             type="button"
             onClick={clearMessages}
             disabled={messages.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-xs text-slate-300 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-rose-500/40 text-xs text-[var(--text-primary)] disabled:opacity-40"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Clear Conversation</span>
@@ -448,7 +537,7 @@ export const TwoWayConversationPage: React.FC = () => {
         </div>
 
         {messages.length === 0 ? (
-          <p className="text-xs text-slate-500 py-4 text-center">
+          <p className="text-xs text-[var(--text-secondary)] py-4 text-center">
             No messages yet. Confirm a signed sentence or send a spoken/typed reply to start.
           </p>
         ) : (
@@ -458,27 +547,27 @@ export const TwoWayConversationPage: React.FC = () => {
                 key={msg.id}
                 className={`p-4 rounded-xl border ${
                   msg.sender === 'deaf_signer'
-                    ? 'bg-indigo-950/30 border-indigo-500/30'
-                    : 'bg-emerald-950/25 border-emerald-500/30'
+                    ? 'bg-[var(--bg-secondary)] border-[var(--accent-primary)]/40'
+                    : 'bg-emerald-500/10 border-emerald-500/35'
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 mb-1.5">
-                  <span className="font-semibold text-slate-200">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)] mb-1.5">
+                  <span className="font-semibold text-[var(--text-primary)]">
                     {msg.sender === 'deaf_signer' ? 'Deaf Signer' : 'Hearing Speaker'}
                   </span>
                   <span>{new Date(msg.timestamp).toLocaleTimeString()}</span>
                 </div>
 
                 {msg.rawSigns && msg.rawSigns.length > 0 && (
-                  <div className="text-xs text-indigo-300 mb-1 font-mono">
+                  <div className="text-xs text-[var(--accent-primary)] mb-1 font-mono">
                     Signs: {msg.rawSigns.join(' + ')}
                   </div>
                 )}
 
-                <p className="text-sm text-white font-medium">{msg.originalText}</p>
+                <p className="text-sm text-[var(--text-primary)] font-medium">{msg.originalText}</p>
 
                 {msg.selectedLanguage !== 'en' && (
-                  <p className="text-xs text-slate-300 mt-1">
+                  <p className="text-xs text-[var(--text-secondary)] mt-1">
                     {msg.selectedLanguage.toUpperCase()}: {msg.translatedText[msg.selectedLanguage]}
                   </p>
                 )}
@@ -493,9 +582,9 @@ export const TwoWayConversationPage: React.FC = () => {
                         { rate: speech.speechRate, volume: speech.volume }
                       )
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs text-[var(--text-primary)]"
                   >
-                    <Volume2 className="w-3.5 h-3.5" />
+                    <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                     <span>Replay Audio</span>
                   </button>
                   {msg.matchedSignIds && msg.matchedSignIds.length > 0 && (
@@ -505,12 +594,13 @@ export const TwoWayConversationPage: React.FC = () => {
                         const matched = ASL_DICTIONARY.filter((s) =>
                           msg.matchedSignIds?.includes(s.id)
                         );
+                        setLastHearingReply(msg.originalText);
                         setActiveReplaySigns(matched);
                         setActiveUnsupported(msg.unsupportedTokens || []);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs text-[var(--text-primary)]"
                     >
-                      <span>Replay ASL Signs</span>
+                      <span>{signLanguage === 'isl' ? 'Replay Signs & ISL Folders' : 'Replay ASL Signs'}</span>
                     </button>
                   )}
                 </div>

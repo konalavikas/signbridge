@@ -330,7 +330,7 @@ export const AppLayout: React.FC = () => {
             — Every Sign Matters. Every Voice Deserves to Be Heard.
           </p>
           <p>
-            Local-first landmark processing • WCAG 2.2 AA targeted • ISL Focus + ASL Primary Support
+            Local-first landmark processing • WCAG 2.2 AA targeted • ISL &amp; ASL Two-Way Support
           </p>
         </div>
       </footer>

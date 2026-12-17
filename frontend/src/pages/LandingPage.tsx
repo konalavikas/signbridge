@@ -355,10 +355,10 @@ export const LandingPage: React.FC = () => {
               About the Project
             </h2>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              SignBridge AI focuses on <strong className="text-[var(--text-primary)]">Indian Sign Language (ISL)</strong>{' '}
-              through a curated A–Z Drive video library while running{' '}
-              <strong className="text-[var(--text-primary)]">American Sign Language (ASL)</strong> as its primary
-              real-time MediaPipe recognition, fingerspelling, and 3D signer engine.
+              SignBridge AI supports <strong className="text-[var(--text-primary)]">Indian Sign Language (ISL)</strong>{' '}
+              through a curated A–Z Drive video library alongside{' '}
+              <strong className="text-[var(--text-primary)]">American Sign Language (ASL)</strong>{' '}
+              real-time MediaPipe recognition, fingerspelling, and a 360° 3D signer.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <Link to="/about" className="text-sm font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 transition-colors">

@@ -16,8 +16,10 @@ import {
 } from 'lucide-react';
 import { ASL_DICTIONARY } from '../data/aslDictionary';
 import { SectionStaggerItem } from '../components/animations/SectionTransition';
+import { useT } from '../i18n/translations';
 
 export const AboutPage: React.FC = () => {
+  const { t } = useT();
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
       <SectionStaggerItem>
@@ -29,7 +31,7 @@ export const AboutPage: React.FC = () => {
 
           <div className="space-y-2">
             <h1 className="text-3xl sm:text-4xl font-bold text-[var(--text-primary)]">
-              About SignBridge AI &amp; Architecture
+              {t.pages.aboutTitle}
             </h1>
             <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-3xl">
               Every Sign Matters. Every Voice Deserves to Be Heard. SignBridge AI is a local-first,

@@ -19,6 +19,7 @@ import {
   translateWithBackend,
 } from '../../services/sentenceBuilder';
 import type { SupportedLanguage } from '../../types/sign';
+import { useT } from '../../i18n/translations';
 
 interface SentenceBuilderPanelProps {
   onConfirmAndSend?: (confirmedText: string, tokens: string[]) => void;
@@ -45,7 +46,8 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
     confirmSentence,
   } = useTranslatorStore();
 
-  const { speech, recognition, isOnline, setLanguage } = useSettingsStore();
+  const { speech, isOnline, setLanguage } = useSettingsStore();
+  const { t } = useT();
   const [copied, setCopied] = useState(false);
   const [speechStatus, setSpeechStatus] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -140,9 +142,9 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
     <div className="glass-card rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-semibold text-base text-[#FFF5E9]">Intelligent AI Sentence Builder</h2>
+          <h2 className="font-semibold text-base text-[#FFF5E9]">{t.builder.title}</h2>
           <p className="text-xs text-[#D9C4B8]">
-            Rule: <span className="text-[#E54855]">{sentenceResult.ruleApplied}</span>
+            {t.builder.rule} <span className="text-[#E54855]">{sentenceResult.ruleApplied}</span>
           </p>
         </div>
 
@@ -168,12 +170,12 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
       {/* Recognized Sign Token Timeline */}
       <div className="space-y-1.5">
         <span className="text-xs font-medium text-slate-400">
-          Recognized Sign Tokens (Preserved for transparency)
+          {t.builder.tokensLabel}
         </span>
         <div className="min-h-[44px] p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-wrap items-center gap-2">
           {tokens.length === 0 ? (
             <span className="text-xs text-slate-500">
-              No signs buffered yet. Sign in front of the camera or add tokens manually.
+              {t.builder.noTokens}
             </span>
           ) : (
             tokens.map((token, idx) => (
@@ -202,14 +204,14 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
       {/* Editable Sentence */}
       <div className="space-y-1.5">
         <label htmlFor="sentence-editor" className="text-xs font-medium text-slate-400">
-          Suggested &amp; Editable Sentence (English)
+          {t.builder.sentenceLabel}
         </label>
         <textarea
           id="sentence-editor"
           rows={2}
           value={editedSentence}
           onChange={(e) => setEditedSentence(e.target.value)}
-          placeholder="Constructed sentence will appear here..."
+          placeholder={t.builder.sentencePlaceholder}
           className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500"
         />
       </div>
@@ -250,7 +252,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold"
         >
           <Check className="w-4 h-4" />
-          <span>{confirmedSentence ? 'Confirmed' : 'Confirm Sentence'}</span>
+          <span>{confirmedSentence ? t.builder.confirmedBtn : t.builder.confirmBtn}</span>
         </button>
 
         <button
@@ -261,7 +263,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
           title={confirmedSentence ? 'Speak confirmed sentence' : 'Confirm sentence first'}
         >
           <Volume2 className="w-4 h-4" />
-          <span>Speak</span>
+          <span>{t.builder.speakBtn}</span>
         </button>
 
         <button
@@ -283,20 +285,18 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs"
         >
           <Copy className="w-3.5 h-3.5" />
-          <span>{copied ? 'Copied' : 'Copy'}</span>
+          <span>{copied ? t.builder.copiedBtn : t.builder.copyBtn}</span>
         </button>
 
-        {(recognition.useLlmRefinement || isOnline) && isOnline && (
-          <button
-            type="button"
-            onClick={handleLlmRefine}
-            disabled={isRefining || !editedSentence.trim()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-600/20 border border-purple-500/40 text-purple-200 text-xs hover:bg-purple-600/30"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{isRefining ? 'Refining...' : 'Refine Grammar'}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={handleLlmRefine}
+          disabled={isRefining || !editedSentence.trim()}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-600/20 border border-purple-500/40 text-purple-200 text-xs hover:bg-purple-600/30 disabled:opacity-40"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>{isRefining ? t.builder.refiningBtn : t.builder.refineBtn}</span>
+        </button>
 
         <div className="ml-auto flex items-center gap-1.5">
           <button
@@ -306,7 +306,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
             className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs"
           >
             <Undo2 className="w-3.5 h-3.5" />
-            <span>Undo</span>
+            <span>{t.builder.undoBtn}</span>
           </button>
           <button
             type="button"
@@ -315,7 +315,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
             className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 disabled:opacity-40 text-slate-200 text-xs"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Clear</span>
+            <span>{t.builder.clearBtn}</span>
           </button>
         </div>
       </div>

@@ -3,8 +3,10 @@ import { History, Trash2, Volume2 } from 'lucide-react';
 import { useConversationStore } from '../stores/useConversationStore';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { speechService } from '../services/speechService';
+import { useT } from '../i18n/translations';
 
 export const HistoryPage: React.FC = () => {
+  const { t } = useT();
   const { savedSessions, loadSavedSessions, deleteSavedSession, clearAllSavedHistory } =
     useConversationStore();
   const { privacy, speech, updatePrivacy } = useSettingsStore();
@@ -17,9 +19,9 @@ export const HistoryPage: React.FC = () => {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold">Conversation History</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold">{t.pages.historyTitle}</h1>
           <p className="text-sm text-slate-400 mt-1">
-            Session-only by default. Enable opt-in local saving to retain transcripts in IndexedDB.
+            {t.pages.historySubtitle}
           </p>
         </div>
 
@@ -48,9 +50,9 @@ export const HistoryPage: React.FC = () => {
       {savedSessions.length === 0 ? (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-10 text-center space-y-2">
           <History className="w-8 h-8 text-slate-500 mx-auto" />
-          <p className="text-sm text-slate-300 font-medium">No saved conversations</p>
+          <p className="text-sm text-slate-300 font-medium">{t.pages.historyEmpty}</p>
           <p className="text-xs text-slate-500">
-            Conversations are not stored unless you opt in to local storage.
+            {t.pages.historySubtitle}
           </p>
         </div>
       ) : (

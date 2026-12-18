@@ -21,8 +21,10 @@ import {
 import { ASL_DICTIONARY } from '../data/aslDictionary';
 import { getIslDriveFoldersForText, ISL_CURRICULUM_TOPICS } from '../data/islDriveLibrary';
 import type { FrameLandmarks } from '../types/sign';
+import { useT } from '../i18n/translations';
 
 export const LiveTranslatorPage: React.FC = () => {
+  const { t } = useT();
   const {
     tokens,
     editedSentence,
@@ -284,12 +286,12 @@ export const LiveTranslatorPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-            Live AI Sign Language Translator
+            {t.translator.title}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
             {signLanguage === 'isl'
-              ? 'Indian Sign Language (ISL) — Custom calibrated ISL gestures match via local DTW alongside base real-time MediaPipe tracking and A–Z Drive video lookup.'
-              : 'American Sign Language (ASL) — Sign words, numbers (1–10), or one-handed A–Z letters, then lower your hands briefly to finalize and speak.'}
+              ? t.translator.subtitleIsl
+              : t.translator.subtitleAsl}
           </p>
         </div>
 
@@ -329,7 +331,7 @@ export const LiveTranslatorPage: React.FC = () => {
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              Words &amp; Sentences
+              {t.translator.wordsBtn}
             </button>
             <button
               type="button"
@@ -383,7 +385,7 @@ export const LiveTranslatorPage: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[var(--accent-primary)] text-xs font-semibold transition-colors"
           >
             <Volume2 className="w-3.5 h-3.5" />
-            <span>Test Voice</span>
+            <span>{t.translator.testVoice}</span>
           </button>
 
           <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)] cursor-pointer">
@@ -394,7 +396,7 @@ export const LiveTranslatorPage: React.FC = () => {
               className="rounded border-[var(--border-color)]"
             />
             <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Auto-Sentence on Pause</span>
+            <span>{t.translator.autoSentence}</span>
           </label>
 
           <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)] cursor-pointer">
@@ -405,7 +407,7 @@ export const LiveTranslatorPage: React.FC = () => {
               className="rounded border-[var(--border-color)]"
             />
             <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>Speak Each Word</span>
+            <span>{t.translator.speakEachWord}</span>
           </label>
 
           <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)] cursor-pointer">
@@ -549,7 +551,7 @@ export const LiveTranslatorPage: React.FC = () => {
             <div className="glass-card rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs space-y-1">
                 <div className="text-emerald-500 font-semibold">
-                  Detected Sentence ({tokens.length} {tokens.length === 1 ? 'word' : 'words'})
+                  {t.translator.detectedSentence} ({tokens.length} {tokens.length === 1 ? 'word' : 'words'})
                 </div>
                 <div className="text-sm font-medium text-[var(--text-primary)] flex flex-wrap gap-x-1.5 gap-y-0.5">
                   {editedSentence || sentenceResult.suggestedSentence ? (
@@ -578,7 +580,7 @@ export const LiveTranslatorPage: React.FC = () => {
                   onClick={() => void finalizeSentenceFromBuffer()}
                   className="btn-gold-primary px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
                 >
-                  Refine &amp; Speak Sentence
+                  {t.translator.refineSpeakBtn}
                 </button>
               )}
             </div>
@@ -601,10 +603,10 @@ export const LiveTranslatorPage: React.FC = () => {
             <div className="glass-card rounded-2xl p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-                  AI Assistant Mascot
+                  {t.translator.mascotTitle}
                 </span>
                 <span className="text-[11px] text-[var(--text-secondary)]">
-                  Visual companion • MediaPipe tracks ASL
+                  {t.translator.mascotNote}
                 </span>
               </div>
               <SignBridgeMascot3D

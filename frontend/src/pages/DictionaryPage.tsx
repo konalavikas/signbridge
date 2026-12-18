@@ -22,8 +22,10 @@ import { indexedDbService } from '../services/indexedDbService';
 import { buildSentenceFromTokens } from '../services/sentenceBuilder';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import type { SignCategory, SignDictionaryEntry, SignLanguageMode } from '../types/sign';
+import { useT } from '../i18n/translations';
 
 export const DictionaryPage: React.FC = () => {
+  const { t, lang } = useT();
   const { speech, signLanguage, setSignLanguage } = useSettingsStore();
   const [activeLibrary, setActiveLibrary] = useState<SignLanguageMode>(signLanguage);
 
@@ -117,11 +119,17 @@ export const DictionaryPage: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-            SignBridge Dual Dictionary (ISL &amp; ASL)
+            {t.pages.dictTitle}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Browse the <strong className="text-[var(--text-primary)]">A–Z ISL Google Drive Video Library</strong> (27 folders)
-            or explore the <strong className="text-[var(--text-primary)]">Interactive ASL Dictionary</strong> ({ASL_DICTIONARY.length} verified signs with 360° 3D signer).
+            {lang === 'en' ? (
+              <>
+                Browse the <strong className="text-[var(--text-primary)]">A–Z ISL Google Drive Video Library</strong> (27 folders)
+                or explore the <strong className="text-[var(--text-primary)]">Interactive ASL Dictionary</strong> ({ASL_DICTIONARY.length} verified signs with 360° 3D signer).
+              </>
+            ) : (
+              t.pages.dictSubtitle
+            )}
           </p>
         </div>
 

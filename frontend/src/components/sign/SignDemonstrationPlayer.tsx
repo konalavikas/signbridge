@@ -4,6 +4,7 @@ import {
   ChevronRight,
   ExternalLink,
   Film,
+  FolderOpen,
   Maximize2,
   Pause,
   Play,
@@ -16,6 +17,10 @@ import type { SignDictionaryEntry, SupportedLanguage } from '../../types/sign';
 import { Experimental3DAvatar } from '../avatar/Experimental3DAvatar';
 import { speechService } from '../../services/speechService';
 import { useSettingsStore } from '../../stores/useSettingsStore';
+import {
+  extractDriveFolderId,
+  getIslDriveFoldersForText,
+} from '../../data/islDriveLibrary';
 
 interface SignDemonstrationPlayerProps {
   signs: SignDictionaryEntry[];
@@ -37,12 +42,25 @@ export const SignDemonstrationPlayer: React.FC<SignDemonstrationPlayerProps> = (
   const [isPlaying, setIsPlaying] = useState(true);
   const [showExperimentalAvatar, setShowExperimentalAvatar] = useState(true);
   const [showYoutubeVideo, setShowYoutubeVideo] = useState(false);
+  const [selectedDriveTokenIdx, setSelectedDriveTokenIdx] = useState(0);
+  const [showInlineDrive, setShowInlineDrive] = useState(true);
   const { speech } = useSettingsStore();
+
+  const driveMatchesForUnsupported = getIslDriveFoldersForText(unsupportedTokens);
+  const activeDriveMatch =
+    driveMatchesForUnsupported[selectedDriveTokenIdx] || driveMatchesForUnsupported[0];
+  const activeDriveFolderId = activeDriveMatch
+    ? extractDriveFolderId(activeDriveMatch.folder.link)
+    : null;
 
   useEffect(() => {
     setActiveIndex(0);
     setShowYoutubeVideo(false);
   }, [signs]);
+
+  useEffect(() => {
+    setSelectedDriveTokenIdx(0);
+  }, [unsupportedTokens]);
 
   useEffect(() => {
     if (!isPlaying || signs.length <= 1) return;
@@ -57,9 +75,57 @@ export const SignDemonstrationPlayer: React.FC<SignDemonstrationPlayerProps> = (
 
   if (signs.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-700/60 bg-slate-950/70 p-4 text-xs text-slate-400 space-y-2">
-        <p>No matching ASL signs found for the entered phrase yet.</p>
-        {unsupportedTokens.length > 0 && (
+      <div className="glass-card rounded-2xl p-4 text-xs text-[var(--text-secondary)] space-y-3">
+        <p className="text-sm font-medium text-[var(--text-primary)]">
+          {driveMatchesForUnsupported.length > 0
+            ? 'Word not in 3D server dictionary — playing matching Google Drive sign folder inside website:'
+            : 'No matching ASL signs found for the entered phrase yet.'}
+        </p>
+        {unsupportedTokens.length > 0 && driveMatchesForUnsupported.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {driveMatchesForUnsupported.map((item, idx) => (
+                  <button
+                    key={`${item.token}-${item.folder.srNo}`}
+                    type="button"
+                    onClick={() => {
+                      setSelectedDriveTokenIdx(idx);
+                      setShowInlineDrive(true);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      (driveMatchesForUnsupported[selectedDriveTokenIdx]?.token ?? driveMatchesForUnsupported[0]?.token) === item.token
+                        ? 'btn-gold-primary'
+                        : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]'
+                    }`}
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>Folder {item.folder.folderName} ({item.token})</span>
+                  </button>
+                ))}
+              </div>
+              {activeDriveMatch && (
+                <a
+                  href={activeDriveMatch.folder.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline"
+                >
+                  <span>Open in Drive</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+            {showInlineDrive && activeDriveFolderId && (
+              <iframe
+                title={`Google Drive Sign Videos for ${activeDriveMatch?.token || 'word'}`}
+                src={`https://drive.google.com/embeddedfolderview?id=${activeDriveFolderId}#grid`}
+                className="w-full h-[320px] rounded-xl border border-[var(--border-color)] bg-white"
+              />
+            )}
+          </div>
+        )}
+        {unsupportedTokens.length > 0 && driveMatchesForUnsupported.length === 0 && (
           <p className="text-amber-300">
             Unsupported words (shown as caption instead): {unsupportedTokens.join(', ')}
           </p>
@@ -264,14 +330,74 @@ export const SignDemonstrationPlayer: React.FC<SignDemonstrationPlayerProps> = (
         </div>
       </div>
 
-      {/* Unsupported words indicator */}
+      {/* Unsupported words: inline Drive player if available */}
       {unsupportedTokens.length > 0 && (
-        <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-amber-950/60 border border-amber-500/30 text-amber-200 text-xs">
-          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>
-            <strong>Unsupported words displayed as caption:</strong> {unsupportedTokens.join(', ')}.
-            SignBridge AI does not invent unverified gestures.
-          </span>
+        <div className="rounded-xl bg-[var(--bg-secondary)] border border-[var(--accent-primary)]/35 p-3 space-y-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-start gap-2 text-amber-300">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Words not in 3D server dictionary:</strong> {unsupportedTokens.join(', ')}.
+                {driveMatchesForUnsupported.length > 0
+                  ? ' Play matching Google Drive folders directly below:'
+                  : ' Displayed as caption.'}
+              </span>
+            </div>
+            {driveMatchesForUnsupported.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowInlineDrive((v) => !v)}
+                className="px-2.5 py-1 rounded-lg btn-gold-primary text-[11px] font-semibold"
+              >
+                {showInlineDrive ? 'Hide Drive Player' : 'Play Drive Videos'}
+              </button>
+            )}
+          </div>
+
+          {driveMatchesForUnsupported.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {driveMatchesForUnsupported.map((item, idx) => (
+                    <button
+                      key={`${item.token}-${item.folder.srNo}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedDriveTokenIdx(idx);
+                        setShowInlineDrive(true);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                        (driveMatchesForUnsupported[selectedDriveTokenIdx]?.token ?? driveMatchesForUnsupported[0]?.token) === item.token
+                          ? 'btn-gold-primary'
+                          : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]'
+                      }`}
+                    >
+                      <FolderOpen className="w-3 h-3" />
+                      <span>Folder {item.folder.folderName} ({item.token})</span>
+                    </button>
+                  ))}
+                </div>
+                {activeDriveMatch && (
+                  <a
+                    href={activeDriveMatch.folder.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline"
+                  >
+                    <span>Open in Drive</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+              {showInlineDrive && activeDriveFolderId && (
+                <iframe
+                  title={`Google Drive Sign Videos for ${activeDriveMatch?.token || 'word'}`}
+                  src={`https://drive.google.com/embeddedfolderview?id=${activeDriveFolderId}#grid`}
+                  className="w-full h-[300px] rounded-xl border border-[var(--border-color)] bg-white"
+                />
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

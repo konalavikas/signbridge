@@ -5,8 +5,10 @@ import { indexedDbService } from '../services/indexedDbService';
 import { speechService } from '../services/speechService';
 import type { FontSizeScale, ThemeMode } from '../types/settings';
 import type { SupportedLanguage } from '../types/sign';
+import { useT } from '../i18n/translations';
 
 export const SettingsPage: React.FC = () => {
+  const { t } = useT();
   const {
     accessibility,
     speech,
@@ -41,9 +43,9 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold">Accessibility &amp; Settings</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold">{t.pages.settingsTitle}</h1>
         <p className="text-sm text-slate-400 mt-1">
-          Configure WCAG 2.2 AA display options, multilingual speech, AI thresholds, and privacy controls.
+          {t.pages.settingsSubtitle}
         </p>
       </div>
 

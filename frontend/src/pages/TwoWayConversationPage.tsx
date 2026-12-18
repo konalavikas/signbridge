@@ -21,10 +21,16 @@ import { indexedDbService } from '../services/indexedDbService';
 import { translateTextToAsl } from '../services/reverseTranslator';
 import { speechService } from '../services/speechService';
 import { ASL_DICTIONARY } from '../data/aslDictionary';
-import { getIslDriveFoldersForText } from '../data/islDriveLibrary';
+import {
+  extractDriveFolderId,
+  getIslDriveFoldersForText,
+  type IslDriveFolderEntry,
+} from '../data/islDriveLibrary';
 import type { FrameLandmarks, SignDictionaryEntry } from '../types/sign';
+import { useT } from '../i18n/translations';
 
 export const TwoWayConversationPage: React.FC = () => {
+  const { t } = useT();
   const { recognition, setRecognition, addToken, clearSentence, sentenceResult } =
     useTranslatorStore();
   const { messages, addMessage, clearMessages } = useConversationStore();
@@ -44,6 +50,7 @@ export const TwoWayConversationPage: React.FC = () => {
   const [activeReplaySigns, setActiveReplaySigns] = useState<SignDictionaryEntry[]>([]);
   const [activeUnsupported, setActiveUnsupported] = useState<string[]>([]);
   const [recognitionMode, setRecognitionMode] = useState<'words' | 'asl-alphabets' | 'asl-numbers'>('words');
+  const [previewIslFolder, setPreviewIslFolder] = useState<IslDriveFolderEntry | null>(null);
 
   useEffect(() => {
     recognitionPipeline.init(signLanguage);
@@ -203,12 +210,12 @@ export const TwoWayConversationPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-            Real-Time Two-Way Conversation
+            {t.conversation.title}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
             {signLanguage === 'isl'
-              ? 'Indian Sign Language (ISL) — Calibrated gestures & Sign-to-Speech on the left; Speech/Text-to-ISL Drive videos & visual gloss replay on the right.'
-              : 'American Sign Language (ASL) — Split-screen communication: ASL-to-Speech on the left, Speech/Text-to-ASL on the right.'}
+              ? t.conversation.subtitleIsl
+              : t.conversation.subtitleAsl}
           </p>
         </div>
 
@@ -252,7 +259,7 @@ export const TwoWayConversationPage: React.FC = () => {
         <section aria-label="Deaf Signer Workspace" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] text-xs font-semibold inline-block">
-              Deaf Signer&apos;s Side ({signLanguage === 'isl' ? 'ISL / Sign → Speech' : 'ASL → Speech'})
+              {t.conversation.deafSide} ({signLanguage === 'isl' ? 'ISL / Sign → Speech' : 'ASL → Speech'})
             </div>
             <div className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-[11px]">
               <button
@@ -307,7 +314,7 @@ export const TwoWayConversationPage: React.FC = () => {
         {/* Hearing Person's Side */}
         <section aria-label="Hearing Person Workspace" className="space-y-4">
           <div className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-500 text-xs font-semibold inline-block">
-            Hearing Person&apos;s Side ({signLanguage === 'isl' ? 'Speech / Text → ISL' : 'Speech / Text → ASL'})
+            {t.conversation.hearingSide} ({signLanguage === 'isl' ? 'Speech / Text → ISL' : 'Speech / Text → ASL'})
           </div>
 
           <form
@@ -316,8 +323,8 @@ export const TwoWayConversationPage: React.FC = () => {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <h2 className="font-semibold text-base text-[var(--text-primary)]">Speak or Type Reply</h2>
-                {isListening && <VoiceWaveform active label="Listening" />}
+                <h2 className="font-semibold text-base text-[var(--text-primary)]">{t.conversation.speakOrType}</h2>
+                {isListening && <VoiceWaveform active label={t.conversation.listening} />}
               </div>
               <button
                 type="button"
@@ -329,7 +336,7 @@ export const TwoWayConversationPage: React.FC = () => {
                 }`}
               >
                 {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-[var(--accent-primary)]" />}
-                <span>{isListening ? 'Listening...' : 'Use Microphone'}</span>
+                <span>{isListening ? t.conversation.listening : t.conversation.useMic}</span>
               </button>
             </div>
 
@@ -354,7 +361,7 @@ export const TwoWayConversationPage: React.FC = () => {
 
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-semibold text-[var(--text-secondary)] mr-1">
-                Quick phrases:
+                {t.conversation.quickPhrases}
               </span>
               {[
                 'How are you doing?',
@@ -381,7 +388,7 @@ export const TwoWayConversationPage: React.FC = () => {
             >
               <Send className="w-4 h-4" />
               <span>
-                {signLanguage === 'isl' ? 'Send & Show ISL References' : 'Send & Show ASL Signs'}
+                {signLanguage === 'isl' ? t.conversation.sendBtnIsl : t.conversation.sendBtnAsl}
               </span>
             </button>
           </form>
@@ -393,22 +400,45 @@ export const TwoWayConversationPage: React.FC = () => {
                 <span>ISL Drive Video References for &ldquo;{lastHearingReply}&rdquo;</span>
               </div>
               <p className="text-[11px] text-[var(--text-secondary)]">
-                Open verified regional Indian Sign Language video folders for each keyword below (visual 3D gloss sequence follows below):
+                Click any folder below to play its Google Drive sign videos directly inside the page (or open in Drive):
               </p>
               <div className="flex flex-wrap gap-1.5">
-                {activeIslFolders.map(({ token, folder }) => (
-                  <a
-                    key={`${token}-${folder.srNo}`}
-                    href={folder.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)] hover:border-[var(--accent-primary)] text-xs font-semibold text-[var(--text-primary)]"
-                  >
-                    <span>Folder {folder.folderName} ({token})</span>
-                    <ExternalLink className="w-3 h-3 text-[var(--accent-primary)]" />
-                  </a>
-                ))}
+                {activeIslFolders.map(({ token, folder }) => {
+                  const isPreviewing = previewIslFolder?.srNo === folder.srNo;
+                  return (
+                    <div key={`${token}-${folder.srNo}`} className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewIslFolder((p) => (p?.srNo === folder.srNo ? null : folder))}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                          isPreviewing
+                            ? 'btn-gold-primary'
+                            : 'border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)] hover:border-[var(--accent-primary)] text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <FolderOpen className="w-3 h-3" />
+                        <span>Folder {folder.folderName} ({token})</span>
+                      </button>
+                      <a
+                        href={folder.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open Folder ${folder.folderName} in Google Drive`}
+                        className="p-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[var(--accent-primary)]"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  );
+                })}
               </div>
+              {previewIslFolder && extractDriveFolderId(previewIslFolder.link) && (
+                <iframe
+                  title={`ISL Drive Folder ${previewIslFolder.folderName}`}
+                  src={`https://drive.google.com/embeddedfolderview?id=${extractDriveFolderId(previewIslFolder.link)}#grid`}
+                  className="w-full h-[280px] rounded-xl border border-[var(--border-color)] bg-white"
+                />
+              )}
             </div>
           )}
 
@@ -424,7 +454,7 @@ export const TwoWayConversationPage: React.FC = () => {
       <section className="glass-card rounded-2xl p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-semibold text-base text-[var(--text-primary)]">Conversation Timeline</h2>
+            <h2 className="font-semibold text-base text-[var(--text-primary)]">{t.conversation.timelineTitle}</h2>
             <p className="text-xs text-[var(--text-secondary)]">
               {privacy.saveHistoryLocally
                 ? 'Saving locally to IndexedDB (opt-in enabled).'
@@ -438,13 +468,13 @@ export const TwoWayConversationPage: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-rose-500/40 text-xs text-[var(--text-primary)] disabled:opacity-40"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Clear Conversation</span>
+            <span>{t.conversation.clearConv}</span>
           </button>
         </div>
 
         {messages.length === 0 ? (
           <p className="text-xs text-[var(--text-secondary)] py-4 text-center">
-            No messages yet. Confirm a signed sentence or send a spoken/typed reply to start.
+            {t.conversation.noMessages}
           </p>
         ) : (
           <div className="space-y-3">
@@ -459,8 +489,7 @@ export const TwoWayConversationPage: React.FC = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)] mb-1.5">
                   <span className="font-semibold text-[var(--text-primary)]">
-                    {msg.senderName ? `${msg.senderName} • ` : ''}
-                    {msg.sender === 'deaf_signer' ? 'Deaf Signer' : 'Hearing Speaker'}
+                    {msg.sender === 'deaf_signer' ? t.conversation.deafLabel : t.conversation.hearingLabel}
                   </span>
                   <span>{new Date(msg.timestamp).toLocaleTimeString()}</span>
                 </div>
@@ -492,9 +521,10 @@ export const TwoWayConversationPage: React.FC = () => {
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs text-[var(--text-primary)]"
                   >
                     <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                    <span>Replay Audio</span>
+                    <span>{t.conversation.replayAudio}</span>
                   </button>
-                  {msg.matchedSignIds && msg.matchedSignIds.length > 0 && (
+                  {((msg.matchedSignIds && msg.matchedSignIds.length > 0) ||
+                    (msg.unsupportedTokens && msg.unsupportedTokens.length > 0)) && (
                     <button
                       type="button"
                       onClick={() => {
@@ -507,7 +537,7 @@ export const TwoWayConversationPage: React.FC = () => {
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs text-[var(--text-primary)]"
                     >
-                      <span>{signLanguage === 'isl' ? 'Replay Signs & ISL Folders' : 'Replay ASL Signs'}</span>
+                      <span>{signLanguage === 'isl' ? t.conversation.replaySignsIsl : t.conversation.replaySignsAsl}</span>
                     </button>
                   )}
                 </div>

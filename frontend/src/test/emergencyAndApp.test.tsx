@@ -11,6 +11,7 @@ import { LiveTranslatorPage } from '../pages/LiveTranslatorPage';
 import { TwoWayConversationPage } from '../pages/TwoWayConversationPage';
 import { getIslDriveFoldersForText } from '../data/islDriveLibrary';
 import { AppLayout } from '../components/layout/AppLayout';
+import { SignDemonstrationPlayer } from '../components/sign/SignDemonstrationPlayer';
 import { HeroCalibration } from '../components/animations/HeroCalibration';
 import { SectionTransition } from '../components/animations/SectionTransition';
 import { GeometricLandmarkClassifier, RecognitionPipeline } from '../services/ai/signClassifier';
@@ -428,8 +429,8 @@ describe('HeroCalibration and SectionTransition animations', () => {
     expect(screen.getByText('Start ASL Translation')).toBeInTheDocument();
     expect(screen.getByText('Two-Way Live Chat')).toBeInTheDocument();
     expect(screen.getByText('ASL Academy')).toBeInTheDocument();
-    expect(screen.getByText('ISL + ASL')).toBeInTheDocument();
-    expect(screen.getByText('27 ISL + 67 ASL')).toBeInTheDocument();
+    expect(screen.queryByText('Sign Standards')).not.toBeInTheDocument();
+    expect(screen.queryByText('Libraries')).not.toBeInTheDocument();
     expect(
       screen.getByLabelText('MediaPipe 21-point hand landmark radar calibration visual')
     ).toBeInTheDocument();
@@ -562,5 +563,42 @@ describe('HeroCalibration and SectionTransition animations', () => {
     );
     expect(screen.getByText('Real-Time Two-Way Conversation')).toBeInTheDocument();
     expect(screen.getByText(/Hearing Person's Side \(Speech \/ Text → ISL\)/i)).toBeInTheDocument();
+  });
+
+  it('plays matching Google Drive folder inline when a word is not in the 3D dictionary', () => {
+    render(
+      <SignDemonstrationPlayer
+        signs={[]}
+        unsupportedTokens={['astronaut']}
+        language="en"
+      />
+    );
+    expect(
+      screen.getByTitle('Google Drive Sign Videos for ASTRONAUT')
+    ).toHaveAttribute('src', expect.stringContaining('drive.google.com/embeddedfolderview'));
+  });
+
+  it('translates website header and hero UI across EN, TE, and HI from header switcher', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<HeroCalibration signCount={ASL_DICTIONARY.length} />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const langSelect = screen.getByLabelText('Select spoken and written output language');
+    fireEvent.change(langSelect, { target: { value: 'te' } });
+    expect(screen.getByText('లైవ్ అనువాదకుడు')).toBeInTheDocument();
+    expect(screen.getByText('ప్రతి సంజ్ఞ ముఖ్యం. ప్రతి గొంతు వినబడాలి.')).toBeInTheDocument();
+
+    fireEvent.change(langSelect, { target: { value: 'hi' } });
+    expect(screen.getByText('लाइव अनुवादक')).toBeInTheDocument();
+    expect(screen.getByText('हर संकेत मायने रखता है। हर आवाज़ सुनी जानी चाहिए।')).toBeInTheDocument();
+
+    fireEvent.change(langSelect, { target: { value: 'en' } });
+    expect(screen.getByText('Live Translator')).toBeInTheDocument();
   });
 });

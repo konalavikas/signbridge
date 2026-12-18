@@ -6,8 +6,10 @@ import { extractFrameFeatureVector } from '../services/ai/landmarkProcessor';
 import { indexedDbService } from '../services/indexedDbService';
 import { recognitionPipeline } from '../services/ai/signClassifier';
 import type { CalibratedSample, FrameLandmarks } from '../types/sign';
+import { useT } from '../i18n/translations';
 
 export const CalibrationPage: React.FC = () => {
+  const { t } = useT();
   const [selectedGloss, setSelectedGloss] = useState('KNOW');
   const [customGloss, setCustomGloss] = useState('');
   const [samples, setSamples] = useState<CalibratedSample[]>([]);
@@ -87,9 +89,9 @@ export const CalibrationPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold">Personal AI Calibration</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold">{t.pages.calibrationTitle}</h1>
         <p className="text-sm text-slate-400 mt-1">
-          Adapt recognition to your own signing style using local landmark samples stored only in your browser&apos;s IndexedDB.
+          {t.pages.calibrationSubtitle}
         </p>
       </div>
 

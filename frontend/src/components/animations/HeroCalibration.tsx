@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Camera, GraduationCap, MessageSquareText, Sparkles } from 'lucide-react';
 import { useSettingsStore } from '../../stores/useSettingsStore';
+import { useT } from '../../i18n/translations';
 
 interface HandPoint {
   id: number;
@@ -243,6 +244,7 @@ const CALIBRATION_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) => {
   const prefersReducedMotion = useReducedMotion();
   const { signLanguage, setSignLanguage } = useSettingsStore();
+  const { t } = useT();
 
   const textReveal = (delay: number) =>
     prefersReducedMotion
@@ -281,8 +283,8 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
             <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
             <span>
               {signLanguage === 'isl'
-                ? 'Indian Sign Language (ISL)'
-                : 'American Sign Language (ASL)'}
+                ? t.hero.badgeIsl
+                : t.hero.badgeAsl}
             </span>
           </div>
 
@@ -328,7 +330,7 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
             {...textReveal(0.16)}
             className="hero-display-tagline text-xl sm:text-2xl font-semibold text-[var(--accent-primary)]"
           >
-            Every Sign Matters. Every Voice Deserves to Be Heard.
+            {t.hero.tagline}
           </motion.p>
         </div>
 
@@ -336,10 +338,8 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
           {...textReveal(0.24)}
           className="text-[var(--text-secondary)] text-base sm:text-lg max-w-2xl leading-relaxed"
         >
-          Supports <strong className="text-[var(--text-primary)]">Indian Sign Language (ISL)</strong> with a
-          searchable A–Z Google Drive video dictionary alongside{' '}
-          <strong className="text-[var(--text-primary)]">American Sign Language (ASL)</strong>{' '}
-          real-time MediaPipe recognition ({signCount} signs, A–Z &amp; 0–10) and two-way live chat.
+          {t.hero.descPrefix}{' '}
+          <strong className="text-[var(--text-primary)]">{t.hero.descMid}</strong> ({signCount} signs, A–Z &amp; 0–10).
         </motion.p>
 
         <div className="flex flex-wrap gap-3 pt-1">
@@ -369,7 +369,7 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
               className="btn-gold-primary relative inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-semibold transition-all duration-300"
             >
               <Camera className="w-4 h-4" />
-              Start ASL Translation
+              {t.hero.ctaTranslate}
               <ArrowRight className="w-4 h-4" />
             </Link>
           </motion.div>
@@ -384,7 +384,7 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
               className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm transition-all duration-300"
             >
               <MessageSquareText className="w-4 h-4 text-[var(--accent-primary)]" />
-              Two-Way Live Chat
+              {t.hero.ctaChat}
             </Link>
           </motion.div>
 
@@ -398,40 +398,14 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
               className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-[var(--accent-primary)]/45 bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-semibold transition-all duration-300"
             >
               <GraduationCap className="w-4 h-4 text-[var(--accent-primary)]" />
-              ASL Academy
+              {t.hero.ctaAcademy}
             </Link>
           </motion.div>
         </div>
       </div>
 
-      <div className="relative z-10 lg:col-span-5 flex flex-col items-center gap-5">
+      <div className="relative z-10 lg:col-span-5 flex flex-col items-center justify-center">
         <HeroCalibrationRadar />
-
-        <motion.div
-          initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={
-            prefersReducedMotion
-              ? { duration: 0 }
-              : { duration: 0.5, delay: 0.62, ease: CALIBRATION_EASE }
-          }
-          className="w-full grid grid-cols-2 gap-3"
-        >
-          <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/90 p-3.5 space-y-0.5">
-            <p className="text-[11px] uppercase tracking-wider text-[var(--accent-primary)] font-semibold">
-              Sign Standards
-            </p>
-            <p className="text-lg font-bold text-[var(--text-primary)]">ISL + ASL</p>
-            <p className="text-[11px] text-[var(--text-secondary)]">Indian &amp; American Sign Language</p>
-          </div>
-          <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/90 p-3.5 space-y-0.5">
-            <p className="text-[11px] uppercase tracking-wider text-[var(--accent-primary)] font-semibold">
-              Libraries
-            </p>
-            <p className="text-lg font-bold text-[var(--text-primary)]">27 ISL + {signCount} ASL</p>
-            <p className="text-[11px] text-[var(--text-secondary)]">Drive A–Z videos &amp; 3D signs</p>
-          </div>
-        </motion.div>
       </div>
     </div>
   );

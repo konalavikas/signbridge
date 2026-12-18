@@ -13,9 +13,11 @@ import type { SupportedLanguage } from '../types/sign';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { speechService } from '../services/speechService';
 import { indexedDbService } from '../services/indexedDbService';
+import { useT } from '../i18n/translations';
 
 export const EmergencyPage: React.FC = () => {
   const { speech, setLanguage } = useSettingsStore();
+  const { t, lang } = useT();
   const [phrases, setPhrases] = useState<EmergencyPhrase[]>(DEFAULT_EMERGENCY_PHRASES);
   const [selected, setSelected] = useState<EmergencyPhrase>(DEFAULT_EMERGENCY_PHRASES[0]);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -80,11 +82,17 @@ export const EmergencyPage: React.FC = () => {
         <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
         <div>
           <strong className="text-sm text-white block">
-            Emergency Communication Board (Works Offline Without Camera)
+            {t.pages.emergencyTitle}
           </strong>
-          This board helps you communicate urgent needs quickly in person. It is{' '}
-          <strong>not</strong> an emergency dispatch system (e.g., 112/911) or a replacement for
-          professional medical interpretation.
+          {lang === 'en' ? (
+            <>
+              This board helps you communicate urgent needs quickly in person. It is{' '}
+              <strong>not</strong> an emergency dispatch system (e.g., 112/911) or a replacement for
+              professional medical interpretation.
+            </>
+          ) : (
+            t.pages.emergencyDesc
+          )}
         </div>
       </div>
 

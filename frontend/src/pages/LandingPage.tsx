@@ -17,6 +17,7 @@ import {
 import { ASL_DICTIONARY } from '../data/aslDictionary';
 import { HeroCalibration } from '../components/animations/HeroCalibration';
 import { SectionStaggerItem } from '../components/animations/SectionTransition';
+import { useT } from '../i18n/translations';
 
 const FLOATING_PARTICLES = [
   { top: '12%', left: '8%', size: 5, delay: '0s' },
@@ -28,6 +29,7 @@ const FLOATING_PARTICLES = [
 ];
 
 export const LandingPage: React.FC = () => {
+  const { t } = useT();
   const [feedbackName, setFeedbackName] = useState('');
   const [feedbackSign, setFeedbackSign] = useState('');
   const [feedbackMessage, setFeedbackMessage] = useState('');
@@ -141,12 +143,11 @@ export const LandingPage: React.FC = () => {
         <div className="glass-card rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-              02 · Real-Time Studio
+              {t.home.sec2Tag}
             </span>
-            <h2 className="text-2xl font-bold text-[var(--text-primary)]">Start ASL Translation</h2>
+            <h2 className="text-2xl font-bold text-[var(--text-primary)]">{t.home.sec2Title}</h2>
             <p className="text-sm text-[var(--text-secondary)]">
-              Open the camera studio to sign ASL words, sentences, numbers (1–10), and official one-handed
-              ASL A–Z fingerspelling with confidence scoring, unknown-sign protection, and correction reporting.
+              {t.home.sec2Desc}
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
@@ -155,13 +156,13 @@ export const LandingPage: React.FC = () => {
               className="btn-gold-primary inline-flex items-center gap-2 px-5 py-3 rounded-xl font-semibold transition-all duration-300"
             >
               <Camera className="w-4 h-4" />
-              Launch Live Translator
+              {t.home.launchTranslator}
             </Link>
             <Link
               to="/calibration"
               className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-sm font-medium transition-all duration-300"
             >
-              Calibrate Camera
+              {t.home.calibrateCamera}
             </Link>
           </div>
         </div>
@@ -182,13 +183,12 @@ export const LandingPage: React.FC = () => {
               <Volume2 className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">03 · Deaf to Hearing</span>
-              <h2 className="text-xl font-bold text-[var(--text-primary)]">ASL to Text &amp; Speech</h2>
+              <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">{t.home.sec3Tag}</span>
+              <h2 className="text-xl font-bold text-[var(--text-primary)]">{t.home.sec3Title}</h2>
             </div>
           </div>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            MediaPipe Hand, Pose, and Face landmarks run locally in your browser. Static and dynamic ASL glosses
-            are ordered using ASL Topic-Comment / WH-final grammar rules and spoken aloud via Speech Synthesis.
+            {t.home.sec3Desc}
           </p>
           <ul className="space-y-1.5 text-xs text-[var(--text-secondary)]">
             <li className="flex items-center gap-2">
@@ -201,7 +201,7 @@ export const LandingPage: React.FC = () => {
             </li>
           </ul>
           <Link to="/translate" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-primary)] hover:underline transition-colors">
-            Open ASL to Text &amp; Speech <ArrowRight className="w-4 h-4" />
+            {t.home.sec3Open} <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
@@ -211,14 +211,12 @@ export const LandingPage: React.FC = () => {
               <Mic className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">04 · Hearing to Deaf</span>
-              <h2 className="text-xl font-bold text-[var(--text-primary)]">Text &amp; Speech to ASL</h2>
+              <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">{t.home.sec4Tag}</span>
+              <h2 className="text-xl font-bold text-[var(--text-primary)]">{t.home.sec4Title}</h2>
             </div>
           </div>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            Type or speak in the Two-Way Live Communication workspace. SignBridge AI structures the phrase
-            into authentic ASL gloss sequence order (WH-final &amp; Topic-Comment), removes English filler words,
-            and plays sequential 3D ASL demonstrations.
+            {t.home.sec4Desc}
           </p>
           <ul className="space-y-1.5 text-xs text-[var(--text-secondary)]">
             <li className="flex items-center gap-2">
@@ -227,11 +225,11 @@ export const LandingPage: React.FC = () => {
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-              WebSocket live room synchronization for remote two-way conversations
+              Two-Way Split Workspace with 3D avatar &amp; inline Google Drive video playback
             </li>
           </ul>
           <Link to="/conversation" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-primary)] hover:underline transition-colors">
-            Open Text &amp; Speech to ASL <ArrowRight className="w-4 h-4" />
+            {t.home.sec4Open} <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </motion.section>
@@ -250,19 +248,18 @@ export const LandingPage: React.FC = () => {
               <GraduationCap className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">05 · Guided Curriculum</span>
-              <h2 className="text-xl font-bold text-[var(--text-primary)]">Learn American Sign Language</h2>
+              <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">{t.home.sec5Tag}</span>
+              <h2 className="text-xl font-bold text-[var(--text-primary)]">{t.home.sec5Title}</h2>
             </div>
           </div>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            Explore the ASL Learning Academy featuring one-handed ASL A–Z fingerspelling, ASL numbers 1–10,
-            everyday phrases, emergency signs, ASL sentence construction drills, and interactive quizzes.
+            {t.home.sec5Desc}
           </p>
           <Link
             to="/tutor"
             className="btn-gold-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300"
           >
-            Enter ASL Academy <ArrowRight className="w-4 h-4" />
+            {t.home.sec5Btn} <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
@@ -272,19 +269,18 @@ export const LandingPage: React.FC = () => {
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">06 · Dual Dictionary</span>
-              <h2 className="text-xl font-bold text-[var(--text-primary)]">ISL Video Library &amp; ASL Dictionary</h2>
+              <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">{t.home.sec6Tag}</span>
+              <h2 className="text-xl font-bold text-[var(--text-primary)]">{t.home.sec6Title}</h2>
             </div>
           </div>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            Browse the searchable A–Z Indian Sign Language (ISL) Google Drive video library (27 folders)
-            alongside {ASL_DICTIONARY.length} American Sign Language (ASL) signs with 360° 3D posture playback.
+            {t.home.sec6DescPrefix} {ASL_DICTIONARY.length} ASL &amp; @ISLRTC signs.
           </p>
           <Link
             to="/dictionary"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-sm font-semibold transition-all duration-300"
           >
-            Browse ISL &amp; ASL Dictionary <ArrowRight className="w-4 h-4 text-[var(--accent-primary)]" />
+            {t.home.sec6Btn} <ArrowRight className="w-4 h-4 text-[var(--accent-primary)]" />
           </Link>
         </div>
       </motion.section>
@@ -299,33 +295,12 @@ export const LandingPage: React.FC = () => {
       >
         <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
           <div className="space-y-1">
-            <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">07 · Architecture</span>
-            <h2 className="text-2xl font-bold text-[var(--text-primary)]">How It Works</h2>
+            <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">{t.home.sec7Tag}</span>
+            <h2 className="text-2xl font-bold text-[var(--text-primary)]">{t.home.sec7Title}</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {[
-              {
-                step: '01',
-                title: 'Capture Landmarks',
-                desc: 'MediaPipe extracts 21-point hand landmarks, upper-body pose anchors, and face blendshapes locally.',
-              },
-              {
-                step: '02',
-                title: 'Classify ASL Signs',
-                desc: 'Temporal smoothing and ONNX/geometric classifiers match authentic ASL signs and one-handed A–Z.',
-              },
-              {
-                step: '03',
-                title: 'Apply ASL Grammar',
-                desc: 'Tokens are ordered via ASL Topic-Comment & WH-final syntax into natural English sentences.',
-              },
-              {
-                step: '04',
-                title: 'Speak & Sync Live',
-                desc: 'Output is spoken via Web Speech API and optionally synced across rooms via FastAPI WebSockets.',
-              },
-            ].map((item) => (
+            {t.home.steps.map((item) => (
               <div
                 key={item.step}
                 className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/85 p-4 space-y-2 transition-all duration-300 hover:border-[var(--accent-primary)]/60"
@@ -349,10 +324,10 @@ export const LandingPage: React.FC = () => {
       >
         <div className="glass-card rounded-3xl p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
           <div className="space-y-3">
-            <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">08 · Mission &amp; Ethics</span>
+            <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">{t.home.sec8Tag}</span>
             <h2 className="text-2xl font-bold text-[var(--text-primary)] flex items-center gap-2">
               <HeartHandshake className="w-6 h-6 text-[var(--accent-primary)]" />
-              About the Project
+              {t.home.sec8Title}
             </h2>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
               SignBridge AI supports <strong className="text-[var(--text-primary)]">Indian Sign Language (ISL)</strong>{' '}
@@ -362,7 +337,7 @@ export const LandingPage: React.FC = () => {
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <Link to="/about" className="text-sm font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 transition-colors">
-                Read Technical Honesty &amp; Architecture <ArrowRight className="w-4 h-4" />
+                {t.home.sec8Link} <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
           </div>
@@ -370,16 +345,16 @@ export const LandingPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/85 p-4 space-y-1.5">
               <ShieldCheck className="w-5 h-5 text-emerald-500" />
-              <h3 className="text-lg leading-tight font-semibold text-[var(--text-primary)]">No Fabricated Accuracy</h3>
+              <h3 className="text-lg leading-tight font-semibold text-[var(--text-primary)]">{t.home.noFakeTitle}</h3>
               <p className="text-xs text-[var(--text-secondary)]">
-                Includes reproducible training scripts for reviewed ASL datasets (e.g., WLASL / MS-ASL) and transparent confidence reporting.
+                {t.home.noFakeDesc}
               </p>
             </div>
             <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/85 p-4 space-y-1.5">
               <Cpu className="w-5 h-5 text-[var(--accent-primary)]" />
-              <h3 className="text-lg leading-tight font-semibold text-[var(--text-primary)]">Privacy First</h3>
+              <h3 className="text-lg leading-tight font-semibold text-[var(--text-primary)]">{t.home.privacyTitle}</h3>
               <p className="text-xs text-[var(--text-secondary)]">
-                Webcam frames stay in-browser. Only consented text corrections or feedback are saved when opted in.
+                {t.home.privacyDesc}
               </p>
             </div>
           </div>
@@ -398,11 +373,11 @@ export const LandingPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <span className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">
-                09 · Community Validation
+                {t.home.sec9Tag}
               </span>
-              <h2 className="text-2xl font-bold text-[var(--text-primary)]">Contact and Feedback</h2>
+              <h2 className="text-2xl font-bold text-[var(--text-primary)]">{t.home.sec9Title}</h2>
               <p className="text-sm text-[var(--text-secondary)] mt-1">
-                Report ASL variations, sign corrections, or accessibility suggestions to help improve SignBridge AI.
+                {t.home.sec9Desc}
               </p>
             </div>
             {consentedCount !== null && (
@@ -453,7 +428,7 @@ export const LandingPage: React.FC = () => {
                 className="btn-gold-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl disabled:opacity-60 text-sm font-semibold transition-all duration-300"
               >
                 <Send className="w-4 h-4" />
-                {submittingFeedback ? 'Submitting...' : 'Submit Feedback'}
+                {submittingFeedback ? t.home.submitting : t.home.submitFeedback}
               </motion.button>
             </div>
             {feedbackStatus && (

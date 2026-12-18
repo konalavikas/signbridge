@@ -22,21 +22,23 @@ import {
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import type { SupportedLanguage } from '../../types/sign';
 import { SectionTransition } from '../animations/SectionTransition';
+import { useT } from '../../i18n/translations';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Home', icon: Compass },
-  { to: '/translate', label: 'Live Translator', icon: Activity },
-  { to: '/conversation', label: 'Two-Way Chat', icon: MessageSquare },
-  { to: '/tutor', label: 'Sign Academy', icon: GraduationCap },
-  { to: '/dictionary', label: 'Dictionary', icon: BookOpen },
-  { to: '/emergency', label: 'Emergency', icon: AlertTriangle, urgent: true },
-  { to: '/calibration', label: 'Calibration', icon: Sliders },
-  { to: '/history', label: 'History', icon: History },
-  { to: '/settings', label: 'Settings', icon: Settings },
-  { to: '/about', label: 'About', icon: Info },
+  { to: '/', key: 'home' as const, icon: Compass },
+  { to: '/translate', key: 'translate' as const, icon: Activity },
+  { to: '/conversation', key: 'conversation' as const, icon: MessageSquare },
+  { to: '/tutor', key: 'tutor' as const, icon: GraduationCap },
+  { to: '/dictionary', key: 'dictionary' as const, icon: BookOpen },
+  { to: '/emergency', key: 'emergency' as const, icon: AlertTriangle, urgent: true },
+  { to: '/calibration', key: 'calibration' as const, icon: Sliders },
+  { to: '/history', key: 'history' as const, icon: History },
+  { to: '/settings', key: 'settings' as const, icon: Settings },
+  { to: '/about', key: 'about' as const, icon: Info },
 ];
 
 export const AppLayout: React.FC = () => {
+  const { t, lang } = useT();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const outlet = useOutlet();
@@ -96,6 +98,10 @@ export const AppLayout: React.FC = () => {
     }
   }, [accessibility.theme]);
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   const toggleThemeMode = () => {
     const nextTheme = accessibility.theme === 'light' ? 'dark' : 'light';
     updateAccessibility({ theme: nextTheme });
@@ -112,7 +118,7 @@ export const AppLayout: React.FC = () => {
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#D6A84F] focus:text-[#101010] focus:font-semibold"
         >
-          Skip to main content
+          {t.headerFooter.skipToMain}
         </a>
 
         <header
@@ -190,7 +196,7 @@ export const AppLayout: React.FC = () => {
                             }`}
                             aria-hidden="true"
                           />
-                          <span className="relative z-10">{item.label}</span>
+                          <span className="relative z-10">{t.nav[item.key]}</span>
                         </>
                       )}
                     </NavLink>
@@ -229,7 +235,7 @@ export const AppLayout: React.FC = () => {
                   accessibility.theme === 'light' ? 'Switch to Dark mode' : 'Switch to Light mode'
                 }
                 title={
-                  accessibility.theme === 'light' ? 'Switch to Dark mode' : 'Switch to Light mode'
+                  accessibility.theme === 'light' ? t.headerFooter.switchDark : t.headerFooter.switchLight
                 }
                 className="p-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent-primary)] transition-colors"
               >
@@ -268,7 +274,7 @@ export const AppLayout: React.FC = () => {
               ) : (
                 <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span className="hidden 2xl:inline">{isOnline ? 'Online' : 'Offline'}</span>
+              <span className="hidden 2xl:inline">{isOnline ? t.headerFooter.online : t.headerFooter.offline}</span>
             </span>
 
             <button
@@ -307,7 +313,7 @@ export const AppLayout: React.FC = () => {
                   }
                 >
                   <Icon className="w-4 h-4" aria-hidden="true" />
-                  <span>{item.label}</span>
+                  <span>{t.nav[item.key]}</span>
                 </NavLink>
               );
             })}
@@ -327,11 +333,9 @@ export const AppLayout: React.FC = () => {
             <strong className="text-[var(--text-primary)]">
               SignBridge <span className="text-[var(--accent-primary)]">AI</span>
             </strong>{' '}
-            — Every Sign Matters. Every Voice Deserves to Be Heard.
+            — {t.headerFooter.tagline}
           </p>
-          <p>
-            Local-first landmark processing • WCAG 2.2 AA targeted • ISL &amp; ASL Two-Way Support
-          </p>
+          <p>{t.headerFooter.footerNote}</p>
         </div>
       </footer>
     </div>

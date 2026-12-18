@@ -31,6 +31,7 @@ import { indexedDbService } from '../services/indexedDbService';
 import { speechService } from '../services/speechService';
 import type { FrameLandmarks, SignCategory, SignDictionaryEntry } from '../types/sign';
 import { useSettingsStore } from '../stores/useSettingsStore';
+import { useT } from '../i18n/translations';
 
 interface QuizQuestion {
   id: string;
@@ -94,6 +95,7 @@ const SENTENCE_MODULES = [
 
 export const AiTutorPage: React.FC = () => {
   const { signLanguage, setSignLanguage, speech } = useSettingsStore();
+  const { t, lang } = useT();
 
   const [academyTab, setAcademyTab] = useState<'lessons' | 'sentences' | 'quiz'>('lessons');
   const [category, setCategory] = useState<'all' | SignCategory>('alphabets');
@@ -329,12 +331,14 @@ export const AiTutorPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-            {signLanguage === 'isl' ? 'ISL Sign Academy' : 'ASL Learning Academy'}
+            {signLanguage === 'isl' ? t.pages.tutorIslTitle : t.pages.tutorAslTitle}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            {signLanguage === 'isl'
-              ? 'Indian Sign Language (ISL) — Study authentic ISL greetings, SOV/WH-final grammar, regional A–Z Google Drive reference videos, 360° 3D visual posture, and DTW camera practice.'
-              : 'American Sign Language (ASL) — Learn one-handed ASL alphabets (A–Z), ASL numbers (0–9), everyday phrases, sentence grammar, and interactive quizzes.'}
+            {lang === 'en'
+              ? signLanguage === 'isl'
+                ? 'Indian Sign Language (ISL) — Study authentic ISL greetings, SOV/WH-final grammar, regional A–Z Google Drive reference videos, 360° 3D visual posture, and DTW camera practice.'
+                : 'American Sign Language (ASL) — Learn one-handed ASL alphabets (A–Z), ASL numbers (0–9), everyday phrases, sentence grammar, and interactive quizzes.'
+              : t.pages.tutorSubtitle}
           </p>
         </div>
 
@@ -354,7 +358,7 @@ export const AiTutorPage: React.FC = () => {
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              ISL Learning Academy
+              {lang === 'en' ? 'ISL Learning Academy' : t.pages.tutorIslTitle}
             </button>
             <button
               type="button"
@@ -366,7 +370,7 @@ export const AiTutorPage: React.FC = () => {
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              ASL Learning Academy
+              {lang === 'en' ? 'ASL Learning Academy' : t.pages.tutorAslTitle}
             </button>
           </div>
 

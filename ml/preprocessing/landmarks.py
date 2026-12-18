@@ -1,7 +1,8 @@
 """Landmark normalization, sequence pooling, and signer-grouped dataset splitting."""
+from __future__ import annotations
+
 from typing import Tuple
 import numpy as np
-from sklearn.model_selection import GroupShuffleSplit
 
 
 def normalize_hand_landmarks(landmarks: np.ndarray) -> np.ndarray:
@@ -60,8 +61,41 @@ def split_by_signer(
     test_size: float = 0.25,
     random_state: int = 42,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Split dataset strictly by signer_id so no signer appears in both train and test."""
+    """
+    Pure-NumPy grouped train/test split ensuring no signer_id/clip-half overlaps
+    between train and test splits, while keeping classes represented in both splits
+    when multiple distinct groups exist.
+    """
     validate_dataset(X, y, signer_ids)
-    splitter = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
-    train_idx, test_idx = next(splitter.split(X, y, groups=signer_ids))
+    rng = np.random.default_rng(random_state)
+
+    unique_groups = np.unique(signer_ids)
+    # Build group -> indices mapping
+    group_to_indices = {g: np.where(signer_ids == g)[0] for g in unique_groups}
+
+    # Check if groups are shared across all classes (multi-class signer groups like synthetic tests)
+    # vs per-clip groups (clip0_h0, clip0_h1).
+    mean_classes_per_group = np.mean([len(np.unique(y[idxs])) for idxs in group_to_indices.values()])
+
+    if mean_classes_per_group > 1.5:
+        shuffled = unique_groups.copy()
+        rng.shuffle(shuffled)
+        n_test_groups = max(1, int(round(len(shuffled) * test_size)))
+        test_groups = set(shuffled[:n_test_groups].tolist())
+    else:
+        # Per-class grouped split: for each class with >= 2 groups, hold out ~test_size of its groups
+        test_groups = set()
+        for cls in np.unique(y):
+            cls_mask = y == cls
+            cls_groups = np.unique(signer_ids[cls_mask])
+            if len(cls_groups) < 2:
+                continue
+            shuffled_cls = cls_groups.copy()
+            rng.shuffle(shuffled_cls)
+            n_holdout = max(1, min(len(shuffled_cls) - 1, int(round(len(shuffled_cls) * test_size))))
+            test_groups.update(shuffled_cls[:n_holdout].tolist())
+
+    is_test = np.array([g in test_groups for g in signer_ids], dtype=bool)
+    train_idx = np.where(~is_test)[0]
+    test_idx = np.where(is_test)[0]
     return X[train_idx], X[test_idx], y[train_idx], y[test_idx]

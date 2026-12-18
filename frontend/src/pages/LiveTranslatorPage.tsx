@@ -68,14 +68,14 @@ export const LiveTranslatorPage: React.FC = () => {
   const isFinalizingRef = useRef(false);
 
   useEffect(() => {
-    recognitionPipeline.init();
+    recognitionPipeline.init(signLanguage);
     indexedDbService
       .getAllCalibrationSamples()
       .then((samples) => {
         recognitionPipeline.updateCalibratedSamples(samples);
       })
       .catch(() => {});
-  }, []);
+  }, [signLanguage]);
 
   useEffect(() => {
     if (tokens.length === 0) {
@@ -163,6 +163,7 @@ export const LiveTranslatorPage: React.FC = () => {
         unknownThreshold: recSettings.unknownThreshold,
         duplicateCooldownMs: recSettings.duplicateCooldownMs,
         mode: recognitionMode,
+        signLanguage,
       });
       setRecognition(result);
 
@@ -229,6 +230,7 @@ export const LiveTranslatorPage: React.FC = () => {
       recognitionMode,
       setLightingScore,
       setRecognition,
+      signLanguage,
       speech.language,
       speech.selectedVoiceURI,
       speech.speechRate,

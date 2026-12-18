@@ -9,4 +9,5 @@ venv/
 *.db
 ml/datasets/raw/
 ml/datasets/processed/
+ml/models/
 .pytest_cache/

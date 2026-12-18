@@ -52,7 +52,7 @@ export const TwoWayConversationPage: React.FC = () => {
   const clientIdRef = useRef(`client-${Math.random().toString(36).slice(2, 10)}`);
 
   useEffect(() => {
-    recognitionPipeline.init();
+    recognitionPipeline.init(signLanguage);
     indexedDbService
       .getAllCalibrationSamples()
       .then((samples) => recognitionPipeline.updateCalibratedSamples(samples))
@@ -60,7 +60,7 @@ export const TwoWayConversationPage: React.FC = () => {
     return () => {
       wsRef.current?.close();
     };
-  }, []);
+  }, [signLanguage]);
 
   const toggleWebSocketRoom = useCallback(() => {
     if (wsRef.current && wsConnected) {
@@ -132,6 +132,7 @@ export const TwoWayConversationPage: React.FC = () => {
         unknownThreshold: recSettings.unknownThreshold,
         duplicateCooldownMs: recSettings.duplicateCooldownMs,
         mode: recognitionMode,
+        signLanguage,
       });
       setRecognition(result);
       if (result.acceptedGloss) {
@@ -158,6 +159,7 @@ export const TwoWayConversationPage: React.FC = () => {
       recSettings.unknownThreshold,
       recognitionMode,
       setRecognition,
+      signLanguage,
       speech.language,
       speech.selectedVoiceURI,
       speech.speechRate,

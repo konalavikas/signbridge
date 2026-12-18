@@ -6,6 +6,7 @@ import type {
   ModelMode,
   RecognitionResult,
   RecognitionStatus,
+  SignLanguageMode,
   SignPrediction,
 } from '../../types/sign';
 import {
@@ -84,14 +85,26 @@ export class OnnxSignClassifier implements SignClassifierAdapter {
     const inputName = this.session.inputNames[0];
     const tensor = new ort.Tensor('float32', avgVec, [1, this.featureDim]);
     const outputs = await this.session.run({ [inputName]: tensor });
-    const outputName = this.session.outputNames[0];
+    const outputName =
+      this.session.outputNames.find((n) => n.toLowerCase().includes('prob')) ??
+      this.session.outputNames[0];
     const probs = Array.from(outputs[outputName].data as Float32Array);
 
-    // Softmax if logits
-    const maxVal = Math.max(...probs);
-    const exps = probs.map((v) => Math.exp(v - maxVal));
-    const sumExp = exps.reduce((a, b) => a + b, 0) || 1;
-    const normalized = exps.map((e) => e / sumExp);
+    const sumProb = probs.reduce((a, b) => a + b, 0);
+    const alreadyNormalized =
+      probs.length > 1 &&
+      probs.every((v) => v >= 0 && v <= 1.0001) &&
+      Math.abs(sumProb - 1) < 0.02;
+
+    let normalized: number[];
+    if (alreadyNormalized) {
+      normalized = probs;
+    } else {
+      const maxVal = Math.max(...probs);
+      const exps = probs.map((v) => Math.exp(v - maxVal));
+      const sumExp = exps.reduce((a, b) => a + b, 0) || 1;
+      normalized = exps.map((e) => e / sumExp);
+    }
 
     return normalized
       .map((conf, idx) => ({
@@ -485,6 +498,7 @@ export interface PipelineConfig {
   unknownThreshold: number;
   duplicateCooldownMs: number;
   mode?: 'words' | 'asl-alphabets' | 'asl-numbers';
+  signLanguage?: SignLanguageMode;
 }
 
 /**
@@ -492,7 +506,8 @@ export interface PipelineConfig {
  * handles temporal buffering, sign boundary detection, duplicate prevention, and confidence gating.
  */
 export class RecognitionPipeline {
-  private onnxClassifier = new OnnxSignClassifier();
+  private islOnnxClassifier = new OnnxSignClassifier();
+  private aslOnnxClassifier = new OnnxSignClassifier();
   private calibratedClassifier = new PersonalizedKnnClassifier();
   private geometricClassifier = new GeometricLandmarkClassifier();
   private frameBuffer: number[][] = [];
@@ -502,12 +517,35 @@ export class RecognitionPipeline {
   private lastAcceptedGloss: string | null = null;
   private lastAcceptedTime = 0;
   private voteWindow: string[] = [];
-  private onnxChecked = false;
+  private activeSignLanguage: SignLanguageMode = 'isl';
+  private islChecked = false;
+  private aslChecked = false;
 
-  async init(): Promise<void> {
-    if (!this.onnxChecked) {
-      this.onnxChecked = true;
-      await this.onnxClassifier.load();
+  setSignLanguage(mode: SignLanguageMode): void {
+    this.activeSignLanguage = mode;
+  }
+
+  private getActiveOnnxClassifier(): OnnxSignClassifier {
+    return this.activeSignLanguage === 'isl'
+      ? this.islOnnxClassifier
+      : this.aslOnnxClassifier;
+  }
+
+  async init(signLanguage: SignLanguageMode = 'isl'): Promise<void> {
+    this.activeSignLanguage = signLanguage;
+    if (!this.islChecked) {
+      this.islChecked = true;
+      await this.islOnnxClassifier.load(
+        '/models/isl_sign_classifier.onnx',
+        '/models/isl_model_metadata.json'
+      );
+    }
+    if (!this.aslChecked) {
+      this.aslChecked = true;
+      await this.aslOnnxClassifier.load(
+        '/models/asl_sign_classifier.onnx',
+        '/models/model_metadata.json'
+      );
     }
   }
 
@@ -516,7 +554,7 @@ export class RecognitionPipeline {
   }
 
   getActiveModelMode(): ModelMode {
-    if (this.onnxClassifier.isReady()) return 'onnx';
+    if (this.getActiveOnnxClassifier().isReady()) return 'onnx';
     if (this.calibratedClassifier.isReady()) return 'calibrated-knn';
     return 'geometric-landmarks';
   }
@@ -527,6 +565,9 @@ export class RecognitionPipeline {
     config: PipelineConfig
   ): Promise<RecognitionResult> {
     const start = performance.now();
+    if (config.signLanguage) {
+      this.activeSignLanguage = config.signLanguage;
+    }
 
     if (!frame || frame.handedness.length === 0) {
       this.frameBuffer = [];
@@ -627,7 +668,17 @@ export class RecognitionPipeline {
     } else if (useAslNumbers) {
       predictions = predictNumberFromFrame(frame);
     } else if (activeMode === 'onnx') {
-      predictions = await this.onnxClassifier.predict(this.frameBuffer);
+      const onnxPreds = await this.getActiveOnnxClassifier().predict(this.frameBuffer);
+      if (this.calibratedClassifier.isReady()) {
+        const calPreds = await this.calibratedClassifier.predict(this.frameBuffer);
+        const topCal = calPreds[0];
+        predictions =
+          topCal && topCal.confidence >= Math.max(config.confidenceThreshold, 0.82)
+            ? calPreds
+            : onnxPreds;
+      } else {
+        predictions = onnxPreds;
+      }
     } else if (activeMode === 'calibrated-knn') {
       const calibratedPreds = await this.calibratedClassifier.predict(this.frameBuffer);
       const geometricPreds = this.geometricClassifier.predictFromFrame(frame);

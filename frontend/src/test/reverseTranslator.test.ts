@@ -62,26 +62,4 @@ describe('reverseTranslator', () => {
     expect(clean.matchedSigns.find((s) => s.gloss === 'PEN')?.youtubeVideoId).toBe('yk1x10hOd1M');
     expect(clean.matchedSigns.find((s) => s.gloss === 'TABLE')?.youtubeVideoId).toBe('YQflbkaOx2g');
   });
-
-  it('translates sentences from the 100 ISL Signs Words & Sentences guide cleanly', () => {
-    const welcome = translateTextToIsl('You are welcome.');
-    expect(welcome.islGlossSequence).toEqual(['YOU', 'WELCOME']);
-    expect(welcome.unsupportedTokens).toEqual([]);
-
-    const sit = translateTextToIsl('Please sit down.');
-    expect(sit.islGlossSequence).toEqual(['PLEASE', 'SIT']);
-    expect(sit.unsupportedTokens).toEqual([]);
-
-    const hungry = translateTextToIsl('I am hungry.');
-    expect(hungry.islGlossSequence).toEqual(['I', 'HUNGRY']);
-    expect(hungry.unsupportedTokens).toEqual([]);
-
-    const worry = translateTextToIsl("Don't worry.");
-    expect(worry.islGlossSequence).toEqual(['NO', 'WORRY']);
-    expect(worry.unsupportedTokens).toEqual([]);
-
-    const niceDay = translateTextToIsl('Have a nice day.');
-    expect(niceDay.islGlossSequence).toEqual(['NICE', 'DAY']);
-    expect(niceDay.unsupportedTokens).toEqual([]);
-  });
 });

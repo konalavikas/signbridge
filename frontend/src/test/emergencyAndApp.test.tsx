@@ -10,7 +10,7 @@ import { getPoseTargets, hasPose } from '../components/avatar/poses';
 import { AiTutorPage } from '../pages/AiTutorPage';
 import { LiveTranslatorPage } from '../pages/LiveTranslatorPage';
 import { TwoWayConversationPage } from '../pages/TwoWayConversationPage';
-import { getIslDriveFoldersForText, ISL_SENTENCE_MODULES } from '../data/islDriveLibrary';
+import { getIslDriveFoldersForText } from '../data/islDriveLibrary';
 import { AppLayout } from '../components/layout/AppLayout';
 import { SignDemonstrationPlayer } from '../components/sign/SignDemonstrationPlayer';
 import { HeroCalibration } from '../components/animations/HeroCalibration';
@@ -653,54 +653,6 @@ describe('HeroCalibration and SectionTransition animations', () => {
       speechService.stopSpeaking();
       globalThis.Audio = OriginalAudio;
     }
-  });
-
-  it('includes all 50 Common Words and 50 Common Sentences from the 100 ISL Signs guide and classifies postures', () => {
-    const guideWords = [
-      'HELLO', 'THANK_YOU', 'PLEASE', 'SORRY', 'WELCOME', 'YES', 'NO', 'GOOD', 'BAD', 'HELP',
-      'I', 'YOU', 'WE', 'THEY', 'ME', 'FRIEND', 'MOTHER', 'FATHER', 'BROTHER', 'SISTER',
-      'FAMILY', 'TEACHER', 'STUDENT', 'SCHOOL', 'COLLEGE', 'HOME', 'OFFICE', 'WATER', 'FOOD', 'RICE',
-      'MILK', 'TEA', 'COFFEE', 'HUNGRY', 'THIRSTY', 'HAPPY', 'SAD', 'ANGRY', 'TIRED', 'LOVE',
-      'WANT', 'NEED', 'GO', 'COME', 'EAT', 'DRINK', 'SLEEP', 'STOP', 'WAIT', 'UNDERSTAND',
-    ];
-    for (const gloss of guideWords) {
-      expect(ISL_DICTIONARY.some((entry) => entry.gloss === gloss)).toBe(true);
-    }
-    expect(ISL_SENTENCE_MODULES.length).toBeGreaterThanOrEqual(50);
-
-    const classifier = new GeometricLandmarkClassifier();
-
-    // Two-handed FAMILY peak posture: fingertips touching near peak, wrists spread apart
-    const peakL = makeBaseHand(0.36, 0.56);
-    [6, 10, 14, 18].forEach((p, i) => { peakL[p] = { x: 0.42 + i * 0.01, y: 0.4, z: 0 }; });
-    [8, 12, 16, 20].forEach((t, i) => { peakL[t] = { x: 0.49 + i * 0.005, y: 0.28, z: 0 }; });
-    const peakR = makeBaseHand(0.64, 0.56);
-    [6, 10, 14, 18].forEach((p, i) => { peakR[p] = { x: 0.58 - i * 0.01, y: 0.4, z: 0 }; });
-    [8, 12, 16, 20].forEach((t, i) => { peakR[t] = { x: 0.51 - i * 0.005, y: 0.28, z: 0 }; });
-    expect(
-      classifier.predictFromFrame({
-        timestamp: 10,
-        leftHand: peakL,
-        rightHand: peakR,
-        handedness: ['Left', 'Right'],
-        lightingScore: 80,
-      })[0].gloss
-    ).toBe('FAMILY');
-
-    // Upright V posture -> WE
-    const handWe = makeBaseHand(0.5, 0.65);
-    handWe[6] = { x: 0.47, y: 0.55, z: 0 };
-    handWe[8] = { x: 0.44, y: 0.46, z: 0 };
-    handWe[10] = { x: 0.51, y: 0.55, z: 0 };
-    handWe[12] = { x: 0.54, y: 0.46, z: 0 };
-    expect(
-      classifier.predictFromFrame({
-        timestamp: 20,
-        rightHand: handWe,
-        handedness: ['Right'],
-        lightingScore: 80,
-      })[0].gloss
-    ).toBe('WE');
   });
 
   it('highlights the Emergency Communication Block with emojis and link on LandingPage', () => {

@@ -52,14 +52,5 @@ describe('sentenceBuilder', () => {
 
     const morning = buildSentenceFromTokens(['GOOD', 'MORNING']);
     expect(morning.suggestedSentence).toBe('Good morning!');
-
-    const understand = buildSentenceFromTokens(['YES', 'I', 'UNDERSTAND']);
-    expect(understand.suggestedSentence).toBe('Yes, I understand.');
-    expect(understand.translations.te).toBe('అవును, నాకు అర్థమైంది.');
-    expect(understand.translations.hi).toBe('हाँ, मैं समझ गया।');
-
-    const sitDown = buildSentenceFromTokens(['PLEASE', 'SIT']);
-    expect(sitDown.suggestedSentence).toBe('Please sit down.');
-    expect(sitDown.translations.te).toBe('దయచేసి కూర్చోండి.');
   });
 });

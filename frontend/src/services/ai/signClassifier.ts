@@ -203,32 +203,13 @@ export class GeometricLandmarkClassifier {
       ].filter(([t, p, m]) => isFingerExtended(activeRight, t, p, m)).length;
 
       const wristDist = dist2D(activeLeft[0], activeRight[0]);
-      const middleTipDist = dist2D(activeLeft[12], activeRight[12]);
 
-      // Upright Namaste palms together (#3 Please / #50 Understand)
-      if (leftOpen >= 4 && rightOpen >= 4 && wristDist < 0.16 && middleTipDist < 0.14) {
-        return [
-          { gloss: 'PLEASE', confidence: 0.86, isUnknown: false, source: 'geometric' },
-          { gloss: 'UNDERSTAND', confidence: 0.09, isUnknown: false, source: 'geometric' },
-          { gloss: 'HELLO', confidence: 0.05, isUnknown: false, source: 'geometric' },
-        ];
-      }
-
-      // Peaked roof triangle overhead/chest (#21 Family / #24 School / #25 College)
-      if (leftOpen >= 4 && rightOpen >= 4 && middleTipDist < 0.14 && wristDist >= 0.16) {
-        return [
-          { gloss: 'FAMILY', confidence: 0.85, isUnknown: false, source: 'geometric' },
-          { gloss: 'SCHOOL', confidence: 0.1, isUnknown: false, source: 'geometric' },
-          { gloss: 'COLLEGE', confidence: 0.05, isUnknown: false, source: 'geometric' },
-        ];
-      }
-
-      // Both hands open & close together -> BOOK / SCHOOL / WATER (#28 cupped palms)
+      // Both hands open & close together -> BOOK / SCHOOL
       if (leftOpen >= 4 && rightOpen >= 4 && wristDist < 0.28) {
         return [
           { gloss: 'BOOK', confidence: 0.84, isUnknown: false, source: 'geometric' },
           { gloss: 'SCHOOL', confidence: 0.11, isUnknown: false, source: 'geometric' },
-          { gloss: 'WATER', confidence: 0.05, isUnknown: false, source: 'geometric' },
+          { gloss: 'STOP', confidence: 0.05, isUnknown: false, source: 'geometric' },
         ];
       }
 
@@ -350,12 +331,12 @@ export class GeometricLandmarkClassifier {
       ];
     }
 
-    // 2. FOOD / EAT / RICE / TEA (flattened O pinch near mouth/upper chest)
+    // 2. FOOD (flattened O pinch near mouth/upper chest)
     if (isPinching && !middle && !ring && !pinky && wristY < 0.65) {
       return [
         { gloss: 'FOOD', confidence: 0.85, isUnknown: false, source: 'geometric' },
-        { gloss: 'EAT', confidence: 0.1, isUnknown: false, source: 'geometric' },
-        { gloss: 'TEA', confidence: 0.05, isUnknown: false, source: 'geometric' },
+        { gloss: 'NO', confidence: 0.1, isUnknown: false, source: 'geometric' },
+        { gloss: 'WATER', confidence: 0.05, isUnknown: false, source: 'geometric' },
       ];
     }
 
@@ -384,13 +365,13 @@ export class GeometricLandmarkClassifier {
       ];
     }
 
-    // 6. Open palm (all 5 fingers) -> HELLO (upper), WELCOME / HAPPY / THANK_YOU (mid/lower)
+    // 6. Open palm (all 5 fingers) -> HELLO (upper), THANK_YOU (mid/lower)
     if (thumb && index && middle && ring && pinky) {
       if (wristY < 0.5) {
         return [
           { gloss: 'HELLO', confidence: 0.88, isUnknown: false, source: 'geometric' },
-          { gloss: 'WELCOME', confidence: 0.08, isUnknown: false, source: 'geometric' },
-          { gloss: 'HAPPY', confidence: 0.04, isUnknown: false, source: 'geometric' },
+          { gloss: 'THANK_YOU', confidence: 0.08, isUnknown: false, source: 'geometric' },
+          { gloss: 'PLEASE', confidence: 0.04, isUnknown: false, source: 'geometric' },
         ];
       }
       return [
@@ -400,17 +381,8 @@ export class GeometricLandmarkClassifier {
       ];
     }
 
-    // 7. 4 fingers open (thumb tucked) -> SLEEP (horizontal) or PLEASE / STUDENT (upright)
+    // 7. 4 fingers open (thumb tucked) -> PLEASE / THANK_YOU
     if (!thumb && index && middle && ring && pinky) {
-      const palmDx = Math.abs(primary[12].x - primary[0].x);
-      const palmDy = Math.abs(primary[12].y - primary[0].y);
-      if (palmDx > palmDy * 1.18) {
-        return [
-          { gloss: 'SLEEP', confidence: 0.84, isUnknown: false, source: 'geometric' },
-          { gloss: 'STUDENT', confidence: 0.1, isUnknown: false, source: 'geometric' },
-          { gloss: 'HOME', confidence: 0.06, isUnknown: false, source: 'geometric' },
-        ];
-      }
       return [
         { gloss: 'PLEASE', confidence: 0.85, isUnknown: false, source: 'geometric' },
         { gloss: 'THANK_YOU', confidence: 0.1, isUnknown: false, source: 'geometric' },
@@ -418,16 +390,16 @@ export class GeometricLandmarkClassifier {
       ];
     }
 
-    // 8. 3 fingers (index, middle, ring) -> WATER / THEY
+    // 8. 3 fingers (index, middle, ring) -> WATER
     if (index && middle && ring && !pinky) {
       return [
         { gloss: 'WATER', confidence: 0.87, isUnknown: false, source: 'geometric' },
-        { gloss: 'THEY', confidence: 0.09, isUnknown: false, source: 'geometric' },
+        { gloss: 'PLEASE', confidence: 0.09, isUnknown: false, source: 'geometric' },
         { gloss: 'FOOD', confidence: 0.04, isUnknown: false, source: 'geometric' },
       ];
     }
 
-    // 9. 2 fingers (index + middle) -> KNOW (temple/together) / WE (upright V) / NO / GO / OFFICE (horizontal)
+    // 9. 2 fingers (index + middle) -> KNOW (temple/together) / NO (pinch) / NAME
     if (index && middle && !ring && !pinky) {
       if (indexMiddleDist < palmSize * 0.44 && (primary[8].y < 0.45 || wristY < 0.5)) {
         return [
@@ -436,19 +408,10 @@ export class GeometricLandmarkClassifier {
           { gloss: 'NAME', confidence: 0.05, isUnknown: false, source: 'geometric' },
         ];
       }
-      const dx2 = Math.abs(primary[8].x - primary[5].x);
-      const dy2 = Math.abs(primary[8].y - primary[5].y);
-      if (dy2 > dx2 * 1.15 && indexMiddleDist >= palmSize * 0.28) {
-        return [
-          { gloss: 'WE', confidence: 0.84, isUnknown: false, source: 'geometric' },
-          { gloss: 'SISTER', confidence: 0.1, isUnknown: false, source: 'geometric' },
-          { gloss: 'KNOW', confidence: 0.06, isUnknown: false, source: 'geometric' },
-        ];
-      }
       return [
         { gloss: 'NO', confidence: 0.85, isUnknown: false, source: 'geometric' },
-        { gloss: 'GO', confidence: 0.1, isUnknown: false, source: 'geometric' },
-        { gloss: 'OFFICE', confidence: 0.05, isUnknown: false, source: 'geometric' },
+        { gloss: 'KNOW', confidence: 0.1, isUnknown: false, source: 'geometric' },
+        { gloss: 'NAME', confidence: 0.05, isUnknown: false, source: 'geometric' },
       ];
     }
 

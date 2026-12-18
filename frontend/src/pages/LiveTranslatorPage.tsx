@@ -524,7 +524,15 @@ export const LiveTranslatorPage: React.FC = () => {
       {recognitionMode === 'asl-alphabets' && (
         <div className="px-4 py-2.5 rounded-xl bg-sky-950/35 border border-sky-500/35 text-xs text-sky-200 flex flex-wrap items-center justify-between gap-2">
           <span>
-            <strong>ASL Alphabets Mode Active:</strong> Official one-handed American Sign Language (ASL A–Z fingerspelling, including dynamic J &amp; Z).
+            {signLanguage === 'isl' ? (
+              <>
+                <strong>ISL Alphabets Mode Active:</strong> Recognizes two-handed &amp; one-handed Indian Sign Language (ISLRTC A–Z) letters via MediaPipe.
+              </>
+            ) : (
+              <>
+                <strong>ASL Alphabets Mode Active:</strong> Official one-handed American Sign Language (ASL A–Z fingerspelling, including dynamic J &amp; Z).
+              </>
+            )}
           </span>
         </div>
       )}

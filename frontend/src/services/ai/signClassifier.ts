@@ -21,6 +21,7 @@ import {
   isFingerExtended,
   isThumbExtendedOut,
   predictAlphabetFromFrame,
+  predictIslAlphabetFromFrame,
   predictNumberFromFrame,
   selectActiveSigningHand,
 } from './alphabetClassifier';
@@ -661,10 +662,16 @@ export class RecognitionPipeline {
     const useAslNumbers = config.mode === 'asl-numbers';
 
     if (useAslAlphabets) {
-      predictions = predictAlphabetFromFrame(frame, {
-        indexTips: this.indexTipTrail,
-        pinkyTips: this.pinkyTipTrail,
-      });
+      predictions =
+        this.activeSignLanguage === 'isl'
+          ? predictIslAlphabetFromFrame(frame, {
+              indexTips: this.indexTipTrail,
+              pinkyTips: this.pinkyTipTrail,
+            })
+          : predictAlphabetFromFrame(frame, {
+              indexTips: this.indexTipTrail,
+              pinkyTips: this.pinkyTipTrail,
+            });
     } else if (useAslNumbers) {
       predictions = predictNumberFromFrame(frame);
     } else if (activeMode === 'onnx') {
@@ -707,7 +714,9 @@ export class RecognitionPipeline {
         modelAvailable: true,
         modelMode: activeMode,
         message: useAslAlphabets
-          ? 'Show one clear handshape in front of the camera for official one-handed ASL A–Z fingerspelling.'
+          ? this.activeSignLanguage === 'isl'
+            ? 'Show one or both hands clearly in front of the camera for Indian Sign Language (ISLRTC A–Z) alphabets.'
+            : 'Show one clear handshape in front of the camera for official one-handed ASL A–Z fingerspelling.'
           : useAslNumbers
             ? 'Show one clear handshape in front of the camera for ASL numbers 1–10 (or 0).'
             : 'Unknown or unsupported ASL sign. Please repeat or select manually.',

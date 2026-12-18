@@ -358,3 +358,361 @@ export function predictNumberFromFrame(frame: FrameLandmarks): SignPrediction[] 
 
   return [{ gloss: 'UNKNOWN', confidence: 0.35, isUnknown: true, source: 'geometric' }];
 }
+
+function getHandFeatures(hand: LandmarkPoint[]) {
+  const palm = dist3D(hand[9], hand[0]) || 0.1;
+  const thumbOut = isThumbExtendedOut(hand);
+  const index = isFingerExtended(hand, 8, 6, 5);
+  const middle = isFingerExtended(hand, 12, 10, 9);
+  const ring = isFingerExtended(hand, 16, 14, 13);
+  const pinky = isFingerExtended(hand, 20, 18, 17);
+  const openCount = [index, middle, ring, pinky].filter(Boolean).length;
+  const thumbIndexDist = dist2D(hand[4], hand[8]);
+  const isPinched = thumbIndexDist < palm * 0.48;
+  const isHooked = isIndexBentHook(hand);
+  const indexDx = Math.abs(hand[8].x - hand[5].x);
+  const indexDy = Math.abs(hand[8].y - hand[5].y);
+  const indexHorizontal = index && indexDx > indexDy * 1.15;
+  const palmDx = Math.abs(hand[12].x - hand[0].x);
+  const palmDy = Math.abs(hand[12].y - hand[0].y);
+  const palmCenter = {
+    x: (hand[0].x + hand[9].x) / 2,
+    y: (hand[0].y + hand[9].y) / 2,
+    z: (hand[0].z + hand[9].z) / 2,
+  };
+  return {
+    hand,
+    palm,
+    thumbOut,
+    index,
+    middle,
+    ring,
+    pinky,
+    openCount,
+    thumbIndexDist,
+    isPinched,
+    isHooked,
+    indexDx,
+    indexDy,
+    indexHorizontal,
+    palmDx,
+    palmDy,
+    palmCenter,
+  };
+}
+
+/**
+ * Classifies Indian Sign Language (ISLRTC standard A–Z) alphabets:
+ * supports both two-handed ISL letters (A, B, D, E, F, G, H, J, K, M, N, P, Q, R, S, T, W, X, Y, Z)
+ * and one-handed ISL letters (C, I, L, O, U, V), with single-hand fallback.
+ */
+export function predictIslAlphabetFromFrame(
+  frame: FrameLandmarks,
+  trail?: AlphabetMotionTrail
+): SignPrediction[] {
+  const left =
+    frame.leftHand && frame.leftHand.length === 21 && frame.leftHand[0].y <= 0.88
+      ? frame.leftHand
+      : undefined;
+  const right =
+    frame.rightHand && frame.rightHand.length === 21 && frame.rightHand[0].y <= 0.88
+      ? frame.rightHand
+      : undefined;
+
+  if (!left && !right) {
+    const anyHand = frame.rightHand || frame.leftHand;
+    if (anyHand && anyHand.length === 21) {
+      return [{ gloss: 'UNKNOWN', confidence: 0.35, isUnknown: true, source: 'geometric' }];
+    }
+    return [];
+  }
+
+  // Two-handed ISL alphabet rules aligned with the official ISLRTC chart
+  if (left && right) {
+    const f1 = getHandFeatures(left);
+    const f2 = getHandFeatures(right);
+    const scale = (f1.palm + f2.palm) / 2 || 0.1;
+    const thumbTipDist = dist2D(left[4], right[4]) / scale;
+    const indexTipDist = dist2D(left[8], right[8]) / scale;
+    const pinkyTipDist = dist2D(left[20], right[20]) / scale;
+    const pip6Dist = dist2D(left[6], right[6]) / scale;
+    const mcp9Dist = dist2D(left[9], right[9]) / scale;
+
+    // A: two closed fists with thumbs upright touching tip-to-tip
+    if (
+      f1.openCount === 0 &&
+      f2.openCount === 0 &&
+      thumbTipDist < 0.85 &&
+      (f1.thumbOut || left[4].y < left[2].y) &&
+      (f2.thumbOut || right[4].y < right[2].y)
+    ) {
+      return makePredictions('A', 'B', 'G');
+    }
+
+    // S: curled/pinky hooks interlocked at lower front
+    if (
+      !f1.index &&
+      !f1.middle &&
+      !f1.ring &&
+      !f2.index &&
+      !f2.middle &&
+      !f2.ring &&
+      ((f1.pinky && f2.pinky && pinkyTipDist < 1.05) || pinkyTipDist < 0.72)
+    ) {
+      return makePredictions('S', 'A', 'G');
+    }
+
+    // B: both hands pinched/curled rings touching side-by-side at thumbs & index tips
+    if (
+      f1.openCount <= 1 &&
+      f2.openCount <= 1 &&
+      thumbTipDist < 0.95 &&
+      indexTipDist < 0.95 &&
+      (f1.isPinched || f2.isPinched)
+    ) {
+      return makePredictions('B', 'O', 'A');
+    }
+
+    // G: two closed fists stacked vertically
+    if (
+      f1.openCount === 0 &&
+      f2.openCount === 0 &&
+      Math.abs(left[9].y - right[9].y) > scale * 0.4 &&
+      mcp9Dist < 1.6
+    ) {
+      return makePredictions('G', 'A', 'S');
+    }
+
+    // Asymmetric pairs where either hand can be active (a) vs base/support (b)
+    for (const [a, b] of [
+      [f1, f2],
+      [f2, f1],
+    ]) {
+      // T: horizontal index touching top tip of upright index
+      if (
+        a.indexHorizontal &&
+        b.index &&
+        !b.indexHorizontal &&
+        b.openCount === 1 &&
+        (dist2D(a.hand[8], b.hand[8]) / scale < 0.9 ||
+          dist2D(a.hand[7], b.hand[8]) / scale < 0.9 ||
+          dist2D(a.hand[6], b.hand[8]) / scale < 0.85)
+      ) {
+        return makePredictions('T', 'E', 'X');
+      }
+
+      // P: upright index with opposite pinched thumb+index ring near top tip
+      if (
+        b.index &&
+        b.openCount === 1 &&
+        (a.isPinched || a.thumbIndexDist < a.palm * 0.62) &&
+        a.openCount <= 1 &&
+        (dist2D(a.hand[8], b.hand[7]) / scale < 0.95 ||
+          dist2D(a.hand[4], b.hand[7]) / scale < 0.95)
+      ) {
+        return makePredictions('P', 'D', 'Q');
+      }
+
+      // D: upright index with opposite thumb+index forming a large D loop spanning top & base
+      if (
+        b.index &&
+        b.openCount === 1 &&
+        a.thumbOut &&
+        a.openCount <= 2 &&
+        dist2D(a.hand[8], b.hand[8]) / scale < 1.0 &&
+        dist2D(a.hand[4], b.hand[5]) / scale < 1.15
+      ) {
+        return makePredictions('D', 'P', 'K');
+      }
+
+      // K: upright index with opposite bent/hooked index touching middle knuckle
+      if (
+        b.index &&
+        b.openCount === 1 &&
+        (a.isHooked || (!a.index && a.openCount === 0 && dist3D(a.hand[6], a.hand[0]) > a.palm * 0.95)) &&
+        (dist2D(a.hand[6], b.hand[6]) / scale < 0.95 ||
+          dist2D(a.hand[8], b.hand[6]) / scale < 0.95)
+      ) {
+        return makePredictions('K', 'R', 'T');
+      }
+
+      // Y: open thumb+index V/L on base hand with active index pointing to thumb-index crook
+      const crook = {
+        x: (b.hand[2].x + b.hand[5].x) / 2,
+        y: (b.hand[2].y + b.hand[5].y) / 2,
+        z: 0,
+      };
+      if (
+        a.index &&
+        a.openCount === 1 &&
+        b.thumbOut &&
+        b.index &&
+        !b.middle &&
+        dist2D(a.hand[8], crook) / scale < 0.95
+      ) {
+        return makePredictions('Y', 'J', 'K');
+      }
+
+      // Q: pinched/curved O-ring on one hand + active index hooking into bottom/side of ring
+      if (
+        a.index &&
+        a.openCount === 1 &&
+        (b.isPinched || (b.thumbOut && b.thumbIndexDist < b.palm * 0.85)) &&
+        b.openCount <= 1 &&
+        dist2D(a.hand[8], b.hand[4]) / scale < 0.95
+      ) {
+        return makePredictions('Q', 'P', 'D');
+      }
+
+      // M: 3 fingers (index + middle + ring) resting across open palm
+      if (
+        b.openCount >= 3 &&
+        a.index &&
+        a.middle &&
+        a.ring &&
+        !a.pinky &&
+        dist2D(a.hand[12], b.palmCenter) / scale < 1.25
+      ) {
+        return makePredictions('M', 'N', 'H');
+      }
+
+      // N: 2 fingers (index + middle) resting across open palm
+      if (
+        b.openCount >= 3 &&
+        a.index &&
+        a.middle &&
+        !a.ring &&
+        !a.pinky &&
+        dist2D(a.hand[8], b.palmCenter) / scale < 1.25
+      ) {
+        return makePredictions('N', 'M', 'H');
+      }
+
+      // J: open palm + thumb out, active index sliding/touching thumb base
+      if (
+        b.openCount >= 3 &&
+        b.thumbOut &&
+        a.index &&
+        a.openCount === 1 &&
+        (dist2D(a.hand[8], b.hand[2]) / scale < 1.0 ||
+          dist2D(a.hand[8], b.hand[4]) / scale < 1.0)
+      ) {
+        return makePredictions('J', 'R', 'Y');
+      }
+
+      // R: curved/bent single index resting on open upward palm
+      if (
+        b.openCount >= 3 &&
+        !a.middle &&
+        !a.ring &&
+        !a.pinky &&
+        (a.isHooked || a.index) &&
+        (dist2D(a.hand[6], b.palmCenter) / scale < 1.15 ||
+          dist2D(a.hand[8], b.palmCenter) / scale < 1.15)
+      ) {
+        return makePredictions('R', 'J', 'N');
+      }
+
+      // Z: upright flat palm + horizontal flat palm touching center perpendicularly
+      if (
+        b.openCount >= 3 &&
+        a.openCount >= 3 &&
+        b.palmDy > b.palmDx * 1.15 &&
+        a.palmDx > a.palmDy * 1.05 &&
+        dist2D(a.hand[12], b.palmCenter) / scale < 1.2
+      ) {
+        return makePredictions('Z', 'H', 'T');
+      }
+    }
+
+    // X: two single index fingers crossing near midpoints
+    if (
+      f1.index &&
+      f1.openCount === 1 &&
+      f2.index &&
+      f2.openCount === 1 &&
+      pip6Dist < 0.9 &&
+      indexTipDist >= 0.35
+    ) {
+      return makePredictions('X', 'E', 'T');
+    }
+
+    // E: two single index tips touching at peak angle
+    if (
+      f1.index &&
+      f1.openCount === 1 &&
+      f2.index &&
+      f2.openCount === 1 &&
+      indexTipDist < 0.78
+    ) {
+      return makePredictions('E', 'T', 'X');
+    }
+
+    // F: both hands extend 2 fingers (index + middle) crossing/stacked
+    if (
+      f1.openCount === 2 &&
+      f2.openCount === 2 &&
+      (pip6Dist < 1.15 || dist2D(left[8], right[6]) / scale < 1.15)
+    ) {
+      return makePredictions('F', 'N', 'H');
+    }
+
+    // W (interlocked open spread fingers near center) vs H (overlapping flat palms)
+    if (f1.openCount >= 3 && f2.openCount >= 3) {
+      const idxSpread1 = dist2D(left[8], left[12]) / f1.palm;
+      const idxSpread2 = dist2D(right[8], right[12]) / f2.palm;
+      if (mcp9Dist < 1.15 && (idxSpread1 > 0.28 || idxSpread2 > 0.28)) {
+        return makePredictions('W', 'H', 'M');
+      }
+      if (mcp9Dist < 1.85 || dist2D(left[8], f2.palmCenter) / scale < 1.35) {
+        return makePredictions('H', 'Z', 'W');
+      }
+    }
+  }
+
+  // One-handed ISL letters (C, I, L, O, U, V) + clean single-hand fallback
+  const primary = selectActiveSigningHand(frame);
+  if (primary) {
+    const f = getHandFeatures(primary);
+
+    // V vs U: upright index + middle
+    if (f.index && f.middle && !f.ring && !f.pinky && !f.indexHorizontal) {
+      const spread = dist2D(primary[8], primary[12]) / f.palm;
+      return spread >= 0.25 ? makePredictions('V', 'U', 'K') : makePredictions('U', 'V', 'R');
+    }
+
+    // L: upright vertical palm/index with thumb extended at 90°
+    if (
+      f.thumbOut &&
+      ((f.index && !f.middle && !f.ring && !f.pinky) ||
+        (f.openCount >= 3 &&
+          Math.abs(primary[4].x - primary[2].x) > f.palm * 0.42 &&
+          Math.abs(primary[8].y - primary[5].y) > f.palm * 0.6))
+    ) {
+      return makePredictions('L', 'Y', 'V');
+    }
+
+    // I: single upright index finger pointing near cheek/upward
+    if (!f.thumbOut && f.index && !f.middle && !f.ring && !f.pinky && !f.indexHorizontal) {
+      return makePredictions('I', 'L', 'D');
+    }
+
+    // O: thumb & index pinched into closed ring
+    if (f.isPinched && !f.middle && !f.ring && !f.pinky) {
+      return makePredictions('O', 'C', 'B');
+    }
+
+    // C: curved C arch
+    if (
+      f.thumbOut &&
+      f.thumbIndexDist >= f.palm * 0.36 &&
+      f.thumbIndexDist <= f.palm * 1.48 &&
+      dist3D(primary[8], primary[0]) > f.palm * 0.92 &&
+      dist3D(primary[8], primary[0]) < f.palm * 2.08
+    ) {
+      return makePredictions('C', 'O', 'B');
+    }
+  }
+
+  return predictAlphabetFromFrame(frame, trail);
+}

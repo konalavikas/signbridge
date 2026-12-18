@@ -15,7 +15,11 @@ import { SignDemonstrationPlayer } from '../components/sign/SignDemonstrationPla
 import { HeroCalibration } from '../components/animations/HeroCalibration';
 import { SectionTransition } from '../components/animations/SectionTransition';
 import { GeometricLandmarkClassifier, RecognitionPipeline } from '../services/ai/signClassifier';
-import { predictAlphabetFromFrame, predictNumberFromFrame } from '../services/ai/alphabetClassifier';
+import {
+  predictAlphabetFromFrame,
+  predictIslAlphabetFromFrame,
+  predictNumberFromFrame,
+} from '../services/ai/alphabetClassifier';
 import { ASL_DICTIONARY } from '../data/aslDictionary';
 
 function makeBaseHand(cx = 0.5, cy = 0.6) {
@@ -600,5 +604,101 @@ describe('HeroCalibration and SectionTransition animations', () => {
 
     fireEvent.change(langSelect, { target: { value: 'en' } });
     expect(screen.getByText('Live Translator')).toBeInTheDocument();
+  });
+
+  it('recognizes two-handed and one-handed ISLRTC A-Z alphabets in ISL mode', async () => {
+    const predictIsl2 = (
+      leftHand: ReturnType<typeof makeBaseHand>,
+      rightHand: ReturnType<typeof makeBaseHand>
+    ) =>
+      predictIslAlphabetFromFrame({
+        timestamp: 1,
+        leftHand,
+        rightHand,
+        handedness: ['Left', 'Right'],
+        lightingScore: 80,
+      })[0].gloss;
+
+    // Two-handed A: both fists with thumbs touching upright
+    const islAL = makeBaseHand(0.42, 0.6);
+    islAL[3] = { x: 0.46, y: 0.52, z: 0 };
+    islAL[4] = { x: 0.495, y: 0.47, z: 0 };
+    const islAR = makeBaseHand(0.58, 0.6);
+    islAR[3] = { x: 0.54, y: 0.52, z: 0 };
+    islAR[4] = { x: 0.505, y: 0.47, z: 0 };
+    expect(predictIsl2(islAL, islAR)).toBe('A');
+
+    // Two-handed T: left upright index + right horizontal index resting across top tip
+    const islTL = makeBaseHand(0.48, 0.6);
+    islTL[6] = { x: 0.48, y: 0.45, z: 0 };
+    islTL[8] = { x: 0.48, y: 0.36, z: 0 };
+    const islTR = makeBaseHand(0.58, 0.45);
+    islTR[5] = { x: 0.55, y: 0.36, z: 0 };
+    islTR[6] = { x: 0.51, y: 0.36, z: 0 };
+    islTR[8] = { x: 0.47, y: 0.36, z: 0 };
+    expect(predictIsl2(islTL, islTR)).toBe('T');
+
+    // Two-handed X: both index fingers crossed near PIP joints
+    const islXL = makeBaseHand(0.42, 0.6);
+    islXL[5] = { x: 0.44, y: 0.51, z: 0 };
+    islXL[6] = { x: 0.5, y: 0.46, z: 0 };
+    islXL[8] = { x: 0.55, y: 0.39, z: 0 };
+    const islXR = makeBaseHand(0.58, 0.6);
+    islXR[5] = { x: 0.56, y: 0.51, z: 0 };
+    islXR[6] = { x: 0.5, y: 0.46, z: 0 };
+    islXR[8] = { x: 0.45, y: 0.39, z: 0 };
+    expect(predictIsl2(islXL, islXR)).toBe('X');
+
+    // One-handed ISL I, V, U, L
+    const islI = makeBaseHand();
+    islI[6] = { x: 0.48, y: 0.45, z: 0 };
+    islI[8] = { x: 0.48, y: 0.36, z: 0 };
+    expect(
+      predictIslAlphabetFromFrame({
+        timestamp: 1,
+        rightHand: islI,
+        handedness: ['Right'],
+        lightingScore: 80,
+      })[0].gloss
+    ).toBe('I');
+
+    const islV = makeBaseHand();
+    islV[6] = { x: 0.47, y: 0.45, z: 0 };
+    islV[8] = { x: 0.44, y: 0.36, z: 0 };
+    islV[10] = { x: 0.51, y: 0.45, z: 0 };
+    islV[12] = { x: 0.54, y: 0.36, z: 0 };
+    expect(
+      predictIslAlphabetFromFrame({
+        timestamp: 1,
+        rightHand: islV,
+        handedness: ['Right'],
+        lightingScore: 80,
+      })[0].gloss
+    ).toBe('V');
+
+    // Verify RecognitionPipeline routes isl + asl-alphabets mode cleanly
+    const pipeline = new RecognitionPipeline();
+    pipeline.setSignLanguage('isl');
+    let res;
+    for (let i = 0; i < 6; i++) {
+      res = await pipeline.processFrame(
+        {
+          timestamp: 100 + i * 50,
+          leftHand: islTL,
+          rightHand: islTR,
+          handedness: ['Left', 'Right'],
+          lightingScore: 85,
+        },
+        30,
+        {
+          confidenceThreshold: 0.72,
+          unknownThreshold: 0.45,
+          duplicateCooldownMs: 1200,
+          mode: 'asl-alphabets',
+          signLanguage: 'isl',
+        }
+      );
+    }
+    expect(res?.topPredictions[0].gloss).toBe('T');
   });
 });

@@ -16,11 +16,10 @@ import { HeroCalibration } from '../components/animations/HeroCalibration';
 import { SectionTransition } from '../components/animations/SectionTransition';
 import { GeometricLandmarkClassifier, RecognitionPipeline } from '../services/ai/signClassifier';
 import {
-  predictAlphabetFromFrame,
   predictIslAlphabetFromFrame,
   predictNumberFromFrame,
 } from '../services/ai/alphabetClassifier';
-import { ASL_DICTIONARY } from '../data/aslDictionary';
+import { ISL_DICTIONARY } from '../data/islDictionary';
 
 function makeBaseHand(cx = 0.5, cy = 0.6) {
   const h = Array.from({ length: 21 }, () => ({ x: cx, y: cy - 0.04, z: 0 }));
@@ -40,7 +39,7 @@ function makeBaseHand(cx = 0.5, cy = 0.6) {
   return h;
 }
 
-describe('EmergencyPage, ASL Recognition & Confidence Gating', () => {
+describe('EmergencyPage, ISL Recognition & Confidence Gating', () => {
   it('renders all 9 required emergency phrases without requiring camera', () => {
     render(
       <MemoryRouter>
@@ -90,155 +89,33 @@ describe('EmergencyPage, ASL Recognition & Confidence Gating', () => {
     expect(preds[0].gloss).toBe('KNOW');
   });
 
-  it('includes all one-handed ASL A-Z letters and 0-10 numbers in ASL_DICTIONARY', () => {
+  it('includes all ISLRTC A-Z letters and 0-10 numbers in ISL_DICTIONARY with zero ASL entries', () => {
+    const twoHandedLetters = new Set('ABDEFGHJKMNPQRSTWXYZ'.split(''));
     const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     for (const ch of letters) {
-      const entry = ASL_DICTIONARY.find(
+      const entry = ISL_DICTIONARY.find(
         (item) =>
           item.category === 'alphabets' &&
           (item.gloss === ch || item.gloss === `LETTER_${ch}`)
       );
       expect(entry).toBeDefined();
-      expect(entry?.twoHanded).toBe(false);
+      expect(entry?.id).toMatch(/^isl-/);
+      expect(entry?.twoHanded).toBe(twoHandedLetters.has(ch));
     }
 
     for (let n = 0; n <= 10; n++) {
-      const entry = ASL_DICTIONARY.find(
+      const entry = ISL_DICTIONARY.find(
         (item) => item.category === 'numbers' && item.gloss === String(n)
       );
       expect(entry).toBeDefined();
+      expect(entry?.id).toMatch(/^isl-/);
       expect(entry?.twoHanded).toBe(false);
     }
+
+    expect(ISL_DICTIONARY.every((item) => !item.id.startsWith('asl-'))).toBe(true);
   });
 
-  it('classifies chart-aligned one-handed ASL fingerspelling letters including P, Q, E, S, J, Z', () => {
-    const predict = (hand: ReturnType<typeof makeBaseHand>, trail?: Parameters<typeof predictAlphabetFromFrame>[1]) =>
-      predictAlphabetFromFrame({ timestamp: 1, rightHand: hand, handedness: ['Right'], lightingScore: 80 }, trail)[0].gloss;
-
-    // A: fist with thumb straight alongside index knuckle
-    const handA = makeBaseHand();
-    handA[2] = { x: 0.46, y: 0.54, z: 0 };
-    handA[3] = { x: 0.45, y: 0.5, z: 0 };
-    handA[4] = { x: 0.45, y: 0.47, z: 0 };
-    expect(predict(handA)).toBe('A');
-
-    // B: 4 fingers upright together, thumb tucked
-    const handB = makeBaseHand();
-    [6, 10, 14, 18].forEach((pip, i) => {
-      handB[pip] = { x: 0.48 + i * 0.015, y: 0.45, z: 0 };
-    });
-    [8, 12, 16, 20].forEach((tip, i) => {
-      handB[tip] = { x: 0.48 + i * 0.015, y: 0.36, z: 0 };
-    });
-    expect(predict(handB)).toBe('B');
-
-    // E: 4 fingertips curled just above tucked thumb
-    const handE = makeBaseHand();
-    handE[8] = { x: 0.48, y: 0.53, z: 0 };
-    handE[12] = { x: 0.5, y: 0.53, z: 0 };
-    handE[4] = { x: 0.5, y: 0.56, z: 0 };
-    expect(predict(handE)).toBe('E');
-
-    // F: thumb+index pinched, middle+ring+pinky upright
-    const handF = makeBaseHand();
-    handF[4] = { x: 0.48, y: 0.52, z: 0 };
-    handF[8] = { x: 0.485, y: 0.525, z: 0 };
-    [10, 14, 18].forEach((pip, i) => {
-      handF[pip] = { x: 0.5 + i * 0.02, y: 0.45, z: 0 };
-    });
-    [12, 16, 20].forEach((tip, i) => {
-      handF[tip] = { x: 0.5 + i * 0.02, y: 0.36, z: 0 };
-    });
-    expect(predict(handF)).toBe('F');
-
-    // G & H: horizontal side-pointing
-    const handG = makeBaseHand();
-    handG[6] = { x: 0.44, y: 0.51, z: 0 };
-    handG[8] = { x: 0.36, y: 0.51, z: 0 };
-    expect(predict(handG)).toBe('G');
-
-    const handH = makeBaseHand();
-    handH[6] = { x: 0.44, y: 0.51, z: 0 };
-    handH[8] = { x: 0.36, y: 0.51, z: 0 };
-    handH[10] = { x: 0.44, y: 0.53, z: 0 };
-    handH[12] = { x: 0.36, y: 0.53, z: 0 };
-    expect(predict(handH)).toBe('H');
-
-    // I vs dynamic J
-    const handI = makeBaseHand();
-    handI[18] = { x: 0.54, y: 0.45, z: 0 };
-    handI[20] = { x: 0.54, y: 0.36, z: 0 };
-    expect(predict(handI)).toBe('I');
-    expect(
-      predict(handI, {
-        indexTips: [],
-        pinkyTips: [
-          { x: 0.54, y: 0.36, z: 0 },
-          { x: 0.52, y: 0.4, z: 0 },
-          { x: 0.48, y: 0.42, z: 0 },
-          { x: 0.46, y: 0.38, z: 0 },
-        ],
-      })
-    ).toBe('J');
-
-    // L & Y & W
-    const handL = makeBaseHand();
-    handL[3] = { x: 0.45, y: 0.55, z: 0 };
-    handL[4] = { x: 0.4, y: 0.54, z: 0 };
-    handL[6] = { x: 0.48, y: 0.45, z: 0 };
-    handL[8] = { x: 0.48, y: 0.36, z: 0 };
-    expect(predict(handL)).toBe('L');
-
-    const handY = makeBaseHand();
-    handY[3] = { x: 0.44, y: 0.52, z: 0 };
-    handY[4] = { x: 0.39, y: 0.49, z: 0 };
-    handY[18] = { x: 0.55, y: 0.46, z: 0 };
-    handY[20] = { x: 0.57, y: 0.38, z: 0 };
-    expect(predict(handY)).toBe('Y');
-
-    const handW = makeBaseHand();
-    [6, 10, 14].forEach((pip, i) => {
-      handW[pip] = { x: 0.47 + i * 0.03, y: 0.45, z: 0 };
-    });
-    [8, 12, 16].forEach((tip, i) => {
-      handW[tip] = { x: 0.46 + i * 0.04, y: 0.36, z: 0 };
-    });
-    expect(predict(handW)).toBe('W');
-
-    // P & Q: downward-pointing index+middle (P) and index (Q)
-    const handP = makeBaseHand();
-    handP[5] = { x: 0.48, y: 0.54, z: 0 };
-    handP[6] = { x: 0.48, y: 0.61, z: 0 };
-    handP[8] = { x: 0.48, y: 0.69, z: 0 };
-    handP[9] = { x: 0.5, y: 0.54, z: 0 };
-    handP[10] = { x: 0.5, y: 0.61, z: 0 };
-    handP[12] = { x: 0.5, y: 0.69, z: 0 };
-    expect(predict(handP)).toBe('P');
-
-    const handQ = makeBaseHand();
-    handQ[5] = { x: 0.48, y: 0.54, z: 0 };
-    handQ[6] = { x: 0.48, y: 0.61, z: 0 };
-    handQ[8] = { x: 0.48, y: 0.69, z: 0 };
-    expect(predict(handQ)).toBe('Q');
-
-    // Dynamic Z
-    const handZ = makeBaseHand();
-    handZ[6] = { x: 0.48, y: 0.45, z: 0 };
-    handZ[8] = { x: 0.48, y: 0.36, z: 0 };
-    expect(
-      predict(handZ, {
-        indexTips: [
-          { x: 0.45, y: 0.36, z: 0 },
-          { x: 0.53, y: 0.36, z: 0 },
-          { x: 0.45, y: 0.41, z: 0 },
-          { x: 0.53, y: 0.41, z: 0 },
-        ],
-        pinkyTips: [],
-      })
-    ).toBe('Z');
-  });
-
-  it('recognizes numbers 1 through 10 aligned with the uploaded ASL Numbers chart', () => {
+  it('recognizes numbers 1 through 10 cleanly for ISL', () => {
     const predictNum = (hand: ReturnType<typeof makeBaseHand>) =>
       predictNumberFromFrame({ timestamp: 1, rightHand: hand, handedness: ['Right'], lightingScore: 80 })[0].gloss;
 
@@ -367,7 +244,7 @@ describe('EmergencyPage, ASL Recognition & Confidence Gating', () => {
       confidenceThreshold: 0.72,
       unknownThreshold: 0.45,
       duplicateCooldownMs: 1400,
-      mode: 'asl-alphabets' as const,
+      mode: 'isl-alphabets' as const,
     };
     const handL = makeBaseHand();
     handL[3] = { x: 0.45, y: 0.55, z: 0 };
@@ -424,15 +301,15 @@ describe('HeroCalibration and SectionTransition animations', () => {
     );
 
     expect(
-      screen.getAllByText(/Indian Sign Language \(ISL\)|American Sign Language \(ASL\)/i).length
+      screen.getAllByText(/Indian Sign Language \(ISL\)/i).length
     ).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('SignBridge AI')).toBeInTheDocument();
     expect(
       screen.getByText('Every Sign Matters. Every Voice Deserves to Be Heard.')
     ).toBeInTheDocument();
-    expect(screen.getByText('Start ASL Translation')).toBeInTheDocument();
+    expect(screen.getByText('Start ISL Translation')).toBeInTheDocument();
     expect(screen.getByText('Two-Way Live Chat')).toBeInTheDocument();
-    expect(screen.getByText('ASL Academy')).toBeInTheDocument();
+    expect(screen.getByText('ISL Academy')).toBeInTheDocument();
     expect(screen.queryByText('Sign Standards')).not.toBeInTheDocument();
     expect(screen.queryByText('Libraries')).not.toBeInTheDocument();
     expect(
@@ -477,14 +354,14 @@ describe('HeroCalibration and SectionTransition animations', () => {
     expect(window.localStorage.getItem('signbridge-theme')).toBe('dark');
   });
 
-  it('uses the Home page mascot 360° avatar view inside ASL Academy', () => {
+  it('uses the Home page mascot 360° avatar view inside ISL Academy', () => {
     render(
       <MemoryRouter>
         <AiTutorPage />
       </MemoryRouter>
     );
 
-    expect(screen.getByText('ASL Learning Academy')).toBeInTheDocument();
+    expect(screen.getByText('ISL Learning Academy')).toBeInTheDocument();
     expect(screen.getByText(/3D SIGNBRIDGE AVATAR • 360° VIEW/i)).toBeInTheDocument();
     expect(screen.getByTitle('Toggle 360° auto-rotation')).toBeInTheDocument();
     expect(hasPose('thank_you')).toBe(true);
@@ -504,14 +381,16 @@ describe('HeroCalibration and SectionTransition animations', () => {
     expect(screen.getByText('3-Minute Demonstration Guide')).toBeInTheDocument();
   });
 
-  it('renders searchable A-Z ISL Drive Video Library and ASL switcher in DictionaryPage', () => {
+  it('renders searchable A-Z ISL Drive Video Library and ISL 3D Dictionary tabs in DictionaryPage', () => {
     render(
       <MemoryRouter>
         <DictionaryPage />
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/SignBridge Dual Dictionary \(ISL & ASL\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Indian Sign Language \(ISL\) Dictionary/i)).toBeInTheDocument();
+    expect(screen.getByText(/ISL Drive Video Library \(A–Z\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/ISL 3D Sign Dictionary/i)).toBeInTheDocument();
     expect(screen.getAllByText('All Dictionary Videos').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Folder A')).toBeInTheDocument();
     expect(screen.getByText('Folder Z')).toBeInTheDocument();
@@ -538,7 +417,6 @@ describe('HeroCalibration and SectionTransition animations', () => {
       </MemoryRouter>
     );
     expect(screen.getByText('ISL Learning Academy')).toBeInTheDocument();
-    expect(screen.getByText('ASL Learning Academy')).toBeInTheDocument();
     expect(screen.getByText(/ISL A–Z Video Folders \(26\)/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText(/ISL A–Z Video Folders \(26\)/i));
@@ -587,7 +465,7 @@ describe('HeroCalibration and SectionTransition animations', () => {
       <MemoryRouter initialEntries={['/']}>
         <Routes>
           <Route element={<AppLayout />}>
-            <Route path="/" element={<HeroCalibration signCount={ASL_DICTIONARY.length} />} />
+            <Route path="/" element={<HeroCalibration signCount={ISL_DICTIONARY.length} />} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -676,7 +554,7 @@ describe('HeroCalibration and SectionTransition animations', () => {
       })[0].gloss
     ).toBe('V');
 
-    // Verify RecognitionPipeline routes isl + asl-alphabets mode cleanly
+    // Verify RecognitionPipeline routes isl-alphabets mode cleanly
     const pipeline = new RecognitionPipeline();
     pipeline.setSignLanguage('isl');
     let res;
@@ -694,7 +572,7 @@ describe('HeroCalibration and SectionTransition animations', () => {
           confidenceThreshold: 0.72,
           unknownThreshold: 0.45,
           duplicateCooldownMs: 1200,
-          mode: 'asl-alphabets',
+          mode: 'isl-alphabets',
           signLanguage: 'isl',
         }
       );

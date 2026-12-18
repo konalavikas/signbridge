@@ -1,6 +1,6 @@
 export type SupportedLanguage = 'en' | 'te' | 'hi';
 
-export type SignLanguageMode = 'isl' | 'asl';
+export type SignLanguageMode = 'isl';
 
 export type RecognitionStatus =
   | 'idle'
@@ -80,7 +80,7 @@ export interface RecognitionResult {
 export interface SignDictionaryEntry {
   id: string;
   gloss: string;
-  aslGrammarNote?: string;
+  grammarNote?: string;
   meanings: Record<SupportedLanguage, string>;
   category: SignCategory;
   twoHanded: boolean;

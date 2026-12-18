@@ -24,8 +24,7 @@ export interface AppTranslations {
     switchLight: string;
   };
   hero: {
-    badgeIsl: string;
-    badgeAsl: string;
+    badge: string;
     tagline: string;
     descPrefix: string;
     descMid: string;
@@ -73,8 +72,7 @@ export interface AppTranslations {
   };
   translator: {
     title: string;
-    subtitleIsl: string;
-    subtitleAsl: string;
+    subtitle: string;
     wordsBtn: string;
     testVoice: string;
     autoSentence: string;
@@ -104,28 +102,24 @@ export interface AppTranslations {
   };
   conversation: {
     title: string;
-    subtitleIsl: string;
-    subtitleAsl: string;
+    subtitle: string;
     deafSide: string;
     hearingSide: string;
     speakOrType: string;
     useMic: string;
     listening: string;
     quickPhrases: string;
-    sendBtnIsl: string;
-    sendBtnAsl: string;
+    sendBtn: string;
     timelineTitle: string;
     clearConv: string;
     noMessages: string;
     deafLabel: string;
     hearingLabel: string;
     replayAudio: string;
-    replaySignsIsl: string;
-    replaySignsAsl: string;
+    replaySigns: string;
   };
   pages: {
-    tutorIslTitle: string;
-    tutorAslTitle: string;
+    tutorTitle: string;
     tutorSubtitle: string;
     dictTitle: string;
     dictSubtitle: string;
@@ -160,47 +154,46 @@ const EN: AppTranslations = {
     online: 'Online',
     offline: 'Offline',
     tagline: 'Every Sign Matters. Every Voice Deserves to Be Heard.',
-    footerNote: 'Local-first landmark processing • WCAG 2.2 AA targeted • ISL & ASL Two-Way Support',
+    footerNote: 'Local-first landmark processing • WCAG 2.2 AA targeted • Indian Sign Language (ISL) Two-Way Support',
     switchDark: 'Switch to Dark mode',
     switchLight: 'Switch to Light mode',
   },
   hero: {
-    badgeIsl: 'Indian Sign Language (ISL)',
-    badgeAsl: 'American Sign Language (ASL)',
+    badge: 'Indian Sign Language (ISL)',
     tagline: 'Every Sign Matters. Every Voice Deserves to Be Heard.',
-    descPrefix: 'Supports Indian Sign Language (ISL) with a searchable A–Z Google Drive video dictionary alongside',
-    descMid: 'American Sign Language (ASL) real-time MediaPipe recognition',
-    ctaTranslate: 'Start ASL Translation',
+    descPrefix: 'Built exclusively for',
+    descMid: 'Indian Sign Language (ISL) real-time MediaPipe recognition & ISLRTC video references',
+    ctaTranslate: 'Start ISL Translation',
     ctaChat: 'Two-Way Live Chat',
-    ctaAcademy: 'ASL Academy',
+    ctaAcademy: 'ISL Academy',
   },
   home: {
     sec2Tag: '02 · Real-Time Studio',
-    sec2Title: 'Start ASL Translation',
+    sec2Title: 'Start ISL Translation',
     sec2Desc:
-      'Open the camera studio to sign ASL words, sentences, numbers (1–10), and official one-handed ASL A–Z fingerspelling with confidence scoring, unknown-sign protection, and correction reporting.',
+      'Open the camera studio to sign ISL words, sentences, numbers (0–10), and ISLRTC A–Z fingerspelling with confidence scoring, unknown-sign protection, and correction reporting.',
     launchTranslator: 'Launch Live Translator',
     calibrateCamera: 'Calibrate Camera',
     sec3Tag: '03 · Deaf to Hearing',
-    sec3Title: 'ASL to Text & Speech',
+    sec3Title: 'ISL to Text & Speech',
     sec3Desc:
-      'MediaPipe Hand, Pose, and Face landmarks run locally in your browser. Static and dynamic ASL glosses are ordered using ASL Topic-Comment / WH-final grammar rules and spoken aloud via Speech Synthesis.',
-    sec3Open: 'Open ASL to Text & Speech',
+      'MediaPipe Hand, Pose, and Face landmarks run locally in your browser. Static and dynamic ISL glosses are ordered using ISL SOV / WH-final grammar rules and spoken aloud via Speech Synthesis.',
+    sec3Open: 'Open ISL to Text & Speech',
     sec4Tag: '04 · Hearing to Deaf',
-    sec4Title: 'Text & Speech to ASL',
+    sec4Title: 'Text & Speech to ISL',
     sec4Desc:
-      'Type or speak in the Two-Way Live Communication workspace. SignBridge AI structures the phrase into authentic ASL gloss sequence order (WH-final & Topic-Comment), removes English filler words, and plays sequential 3D ASL demonstrations.',
-    sec4Open: 'Open Text & Speech to ASL',
+      'Type or speak in the Two-Way Live Communication workspace. SignBridge AI structures the phrase into authentic ISL gloss sequence order (WH-final & SOV), removes English filler words, and plays 3D ISL signs & Google Drive videos.',
+    sec4Open: 'Open Text & Speech to ISL',
     sec5Tag: '05 · Guided Curriculum',
-    sec5Title: 'Learn American Sign Language',
+    sec5Title: 'Learn Indian Sign Language',
     sec5Desc:
-      'Explore the ASL Learning Academy featuring one-handed ASL A–Z fingerspelling, ASL numbers 1–10, everyday phrases, emergency signs, ASL sentence construction drills, and interactive quizzes.',
-    sec5Btn: 'Enter ASL Academy',
-    sec6Tag: '06 · Dual Dictionary',
-    sec6Title: 'ISL Video Library & ASL Dictionary',
+      'Explore the ISL Learning Academy featuring ISLRTC A–Z fingerspelling, numbers 0–10, everyday phrases, emergency signs, ISL sentence construction drills, and interactive quizzes.',
+    sec5Btn: 'Enter ISL Academy',
+    sec6Tag: '06 · ISL Dictionary',
+    sec6Title: 'ISL Video Library & 3D Dictionary',
     sec6DescPrefix:
       'Browse the searchable A–Z Indian Sign Language (ISL) Google Drive video library (27 folders) alongside',
-    sec6Btn: 'Browse ISL & ASL Dictionary',
+    sec6Btn: 'Browse ISL Dictionary',
     sec7Tag: '07 · Architecture',
     sec7Title: 'How It Works',
     steps: [
@@ -211,13 +204,13 @@ const EN: AppTranslations = {
       },
       {
         step: '02',
-        title: 'Classify ASL Signs',
-        desc: 'Temporal smoothing and ONNX/geometric classifiers match authentic ASL signs and one-handed A–Z.',
+        title: 'Classify ISL Signs',
+        desc: 'Temporal smoothing and ONNX/geometric classifiers match authentic ISL signs and ISLRTC A–Z letters.',
       },
       {
         step: '03',
-        title: 'Apply ASL Grammar',
-        desc: 'Tokens are ordered via ASL Topic-Comment & WH-final syntax into natural English sentences.',
+        title: 'Apply ISL Grammar',
+        desc: 'Tokens are ordered via ISL SOV / Topic-Comment & WH-final syntax into natural English sentences.',
       },
       {
         step: '04',
@@ -243,10 +236,8 @@ const EN: AppTranslations = {
   },
   translator: {
     title: 'Live AI Sign Language Translator',
-    subtitleIsl:
-      'Indian Sign Language (ISL) — Custom calibrated ISL gestures match via local DTW alongside base real-time MediaPipe tracking and A–Z Drive video lookup.',
-    subtitleAsl:
-      'American Sign Language (ASL) — Sign words, numbers (1–10), or one-handed A–Z letters, then lower your hands briefly to finalize and speak.',
+    subtitle:
+      'Indian Sign Language (ISL) — Sign words, numbers (0–10), or ISLRTC A–Z letters via real-time MediaPipe tracking & DTW calibration.',
     wordsBtn: 'Words & Sentences',
     testVoice: 'Test Voice',
     autoSentence: 'Auto-Sentence on Pause',
@@ -276,33 +267,28 @@ const EN: AppTranslations = {
   },
   conversation: {
     title: 'Real-Time Two-Way Conversation',
-    subtitleIsl:
-      'Indian Sign Language (ISL) — Calibrated gestures & Sign-to-Speech on the left; Speech/Text-to-ISL Drive videos & visual gloss replay on the right.',
-    subtitleAsl:
-      'American Sign Language (ASL) — Split-screen communication: ASL-to-Speech on the left, Speech/Text-to-ASL on the right.',
+    subtitle:
+      'Indian Sign Language (ISL) — Sign-to-Speech on the left; Speech/Text-to-ISL 3D demonstrations & Drive videos on the right.',
     deafSide: "Deaf Signer's Side",
     hearingSide: "Hearing Person's Side",
     speakOrType: 'Speak or Type Reply',
     useMic: 'Use Microphone',
     listening: 'Listening...',
     quickPhrases: 'Quick phrases:',
-    sendBtnIsl: 'Send & Show ISL References',
-    sendBtnAsl: 'Send & Show ASL Signs',
+    sendBtn: 'Send & Show ISL Signs',
     timelineTitle: 'Conversation Timeline',
     clearConv: 'Clear Conversation',
     noMessages: 'No messages yet. Confirm a signed sentence or send a spoken/typed reply to start.',
     deafLabel: 'Deaf Signer',
     hearingLabel: 'Hearing Speaker',
     replayAudio: 'Replay Audio',
-    replaySignsIsl: 'Replay Signs & ISL Folders',
-    replaySignsAsl: 'Replay ASL Signs',
+    replaySigns: 'Replay ISL Signs & Drive Videos',
   },
   pages: {
-    tutorIslTitle: 'ISL Sign Academy',
-    tutorAslTitle: 'ASL Learning Academy',
+    tutorTitle: 'ISL Learning Academy',
     tutorSubtitle:
-      'Learn sign language interactively with 360° 3D sign playback, Google Drive & @ISLRTC videos, and practice.',
-    dictTitle: 'SignBridge Dual Dictionary (ISL & ASL)',
+      'Learn Indian Sign Language (ISL) interactively with 360° 3D sign playback, Google Drive & @ISLRTC videos, and practice.',
+    dictTitle: 'Indian Sign Language (ISL) Dictionary',
     dictSubtitle:
       'Explore searchable Indian Sign Language (ISL) video folders, @ISLRTC object videos, and 3D signs.',
     emergencyTitle: 'Emergency Communication Board (Works Offline Without Camera)',
@@ -338,19 +324,18 @@ const TE: AppTranslations = {
     online: 'ఆన్‌లైన్',
     offline: 'ఆఫ్‌లైన్',
     tagline: 'ప్రతి సంజ్ఞ ముఖ్యం. ప్రతి గొంతు వినబడాలి.',
-    footerNote: 'బ్రౌజర్‌లోనే స్థానిక ప్రాసెసింగ్ • WCAG 2.2 AA • ISL & ASL రెండు-వైపుల మద్దతు',
+    footerNote: 'బ్రౌజర్‌లోనే స్థానిక ప్రాసెసింగ్ • WCAG 2.2 AA • భారతీయ సంకేత భాష (ISL) రెండు-వైపుల మద్దతు',
     switchDark: 'డార్క్ మోడ్‌కు మారండి',
     switchLight: 'లైట్ మోడ్‌కు మారండి',
   },
   hero: {
-    badgeIsl: 'భారతీయ సంకేత భాష (ISL)',
-    badgeAsl: 'అమెరికన్ సంకేత భాష (ASL)',
+    badge: 'భారతీయ సంకేత భాష (ISL)',
     tagline: 'ప్రతి సంజ్ఞ ముఖ్యం. ప్రతి గొంతు వినబడాలి.',
-    descPrefix: 'శోధించదగిన A–Z Google Drive వీడియో నిఘంటువుతో భారతీయ సంకేత భాష (ISL) మరియు',
-    descMid: 'అమెరికన్ సంకేత భాష (ASL) రియల్-టైమ్ MediaPipe గుర్తింపుకు మద్దతు ఇస్తుంది',
-    ctaTranslate: 'అనువాదం ప్రారంభించండి',
+    descPrefix: 'శోధించదగిన A–Z Google Drive వీడియో నిఘంటువుతో',
+    descMid: 'భారతీయ సంకేత భాష (ISL) రియల్-టైమ్ MediaPipe గుర్తింపుకు మద్దతు ఇస్తుంది',
+    ctaTranslate: 'ISL అనువాదం ప్రారంభించండి',
     ctaChat: 'రెండు-వైపుల లైవ్ చాట్',
-    ctaAcademy: 'సైన్ అకాడమీ',
+    ctaAcademy: 'ISL అకాడమీ',
   },
   home: {
     sec2Tag: '02 · రియల్-టైమ్ స్టూడియో',
@@ -374,10 +359,10 @@ const TE: AppTranslations = {
     sec5Desc:
       'A–Z అక్షరాలు, 1–10 అంకెలు, రోజువారీ పదాలు, అత్యవసర సంజ్ఞలు మరియు క్విజ్‌లతో సైన్ అకాడమీని అన్వేషించండి.',
     sec5Btn: 'సైన్ అకాడమీలోకి వెళ్ళండి',
-    sec6Tag: '06 · ద్వంద్వ నిఘంటువు',
-    sec6Title: 'ISL వీడియో లైబ్రరీ & ASL నిఘంటువు',
+    sec6Tag: '06 · ISL నిఘంటువు',
+    sec6Title: 'ISL వీడియో లైబ్రరీ & 3D నిఘంటువు',
     sec6DescPrefix: 'శోధించదగిన A–Z ISL Google Drive వీడియో లైబ్రరీ (27 ఫోల్డర్లు) మరియు',
-    sec6Btn: 'నిఘంటువు చూడండి',
+    sec6Btn: 'ISL నిఘంటువు చూడండి',
     sec7Tag: '07 · పనిచేసే విధానం',
     sec7Title: 'ఇది ఎలా పనిచేస్తుంది',
     steps: [
@@ -388,8 +373,8 @@ const TE: AppTranslations = {
       },
       {
         step: '02',
-        title: 'సంజ్ఞల వర్గీకరణ',
-        desc: 'ONNX మరియు జ్యామితీయ మోడళ్లు ఖచ్చితమైన ISL/ASL సంజ్ఞలు మరియు అక్షరాలను సరిపోల్చుతాయి.',
+        title: 'ISL సంజ్ఞల వర్గీకరణ',
+        desc: 'ONNX మరియు జ్యామితీయ మోడళ్లు ఖచ్చితమైన ISL సంజ్ఞలు మరియు ISLRTC అక్షరాలను సరిపోల్చుతాయి.',
       },
       {
         step: '03',
@@ -417,10 +402,8 @@ const TE: AppTranslations = {
   },
   translator: {
     title: 'లైవ్ AI సంకేత భాష అనువాదకుడు',
-    subtitleIsl:
-      'భారతీయ సంకేత భాష (ISL) — కాలిబ్రేట్ చేసిన ISL సంజ్ఞలు మరియు MediaPipe ట్రాకింగ్ + Drive వీడియో శోధన.',
-    subtitleAsl:
-      'అమెరికన్ సంకేత భాష (ASL) — పదాలు, అంకెలు (1–10) లేదా A–Z సంజ్ఞలు చేసి చేతులు కిందకి దించి వాక్యం పూర్తి చేయండి.',
+    subtitle:
+      'భారతీయ సంకేత భాష (ISL) — కాలిబ్రేట్ చేసిన ISL సంజ్ఞలు, MediaPipe ట్రాకింగ్ & ISLRTC A–Z Drive వీడియో శోధన.',
     wordsBtn: 'పదాలు & వాక్యాలు',
     testVoice: 'వాయిస్ పరీక్షించండి',
     autoSentence: 'విరామంలో స్వయంచాలక వాక్యం',
@@ -450,33 +433,28 @@ const TE: AppTranslations = {
   },
   conversation: {
     title: 'రియల్-టైమ్ రెండు-వైపుల సంభాషణ',
-    subtitleIsl:
+    subtitle:
       'భారతీయ సంకేత భాష (ISL) — ఎడమవైపు సంజ్ఞ నుండి మాట; కుడివైపు మాట/టెక్స్ట్ నుండి ISL Drive వీడియోలు & 3D సంజ్ఞలు.',
-    subtitleAsl:
-      'అమెరికన్ సంకేత భాష (ASL) — ఎడమవైపు సంజ్ఞ నుండి మాట, కుడివైపు మాట/టెక్స్ట్ నుండి సంజ్ఞలు.',
     deafSide: 'చెవిటివారి వైపు',
     hearingSide: 'వినేవారి వైపు',
     speakOrType: 'సమాధానం చెప్పండి లేదా టైప్ చేయండి',
     useMic: 'మైక్రోఫోన్ వాడండి',
     listening: 'వింటోంది...',
     quickPhrases: 'త్వరిత వాక్యాలు:',
-    sendBtnIsl: 'పంపండి & ISL వీడియోలు చూపండి',
-    sendBtnAsl: 'పంపండి & సంజ్ఞలు చూపండి',
+    sendBtn: 'పంపండి & ISL సంజ్ఞలు చూపండి',
     timelineTitle: 'సంభాషణ కాలక్రమం',
     clearConv: 'సంభాషణ తుడిచివేయి',
     noMessages: 'ఇంకా సందేశాలు లేవు. ప్రారంభించడానికి సంజ్ఞ లేదా టెక్స్ట్ పంపండి.',
     deafLabel: 'సంజ్ఞ చేసేవారు',
     hearingLabel: 'మాట్లాడేవారు',
     replayAudio: 'మళ్ళీ వినిపించు',
-    replaySignsIsl: 'సంజ్ఞలు & Drive వీడియోలు చూపు',
-    replaySignsAsl: 'సంజ్ఞలు మళ్ళీ చూపు',
+    replaySigns: 'సంజ్ఞలు & Drive వీడియోలు చూపు',
   },
   pages: {
-    tutorIslTitle: 'ISL అభ్యాస అకాడమీ',
-    tutorAslTitle: 'ASL అభ్యాస అకాడమీ',
+    tutorTitle: 'ISL అభ్యాస అకాడమీ',
     tutorSubtitle:
-      '360° 3D సంజ్ఞలు, Google Drive & @ISLRTC వీడియోలతో సంకేత భాషను సులభంగా నేర్చుకోండి.',
-    dictTitle: 'SignBridge ద్వంద్వ నిఘంటువు (ISL & ASL)',
+      '360° 3D సంజ్ఞలు, Google Drive & @ISLRTC వీడియోలతో భారతీయ సంకేత భాషను సులభంగా నేర్చుకోండి.',
+    dictTitle: 'భారతీయ సంకేత భాష (ISL) నిఘంటువు',
     dictSubtitle:
       'A–Z ISL Google Drive వీడియో ఫోల్డర్లు, @ISLRTC వస్తువుల వీడియోలు మరియు 3D సంజ్ఞలను వెతకండి.',
     emergencyTitle: 'అత్యవసర సంభాషణ బోర్డు (కెమెరా లేకుండా ఆఫ్‌లైన్‌లో పనిచేస్తుంది)',
@@ -512,19 +490,18 @@ const HI: AppTranslations = {
     online: 'ऑनलाइन',
     offline: 'ऑफ़लाइन',
     tagline: 'हर संकेत मायने रखता है। हर आवाज़ सुनी जानी चाहिए।',
-    footerNote: 'ब्राउज़र में स्थानीय प्रोसेसिंग • WCAG 2.2 AA • ISL और ASL दो-तरफ़ा समर्थन',
+    footerNote: 'ब्राउज़र में स्थानीय प्रोसेसिंग • WCAG 2.2 AA • भारतीय सांकेतिक भाषा (ISL) दो-तरफ़ा समर्थन',
     switchDark: 'डार्क मोड पर स्विच करें',
     switchLight: 'लाइट मोड पर स्विच करें',
   },
   hero: {
-    badgeIsl: 'भारतीय सांकेतिक भाषा (ISL)',
-    badgeAsl: 'अमेरिकन सांकेतिक भाषा (ASL)',
+    badge: 'भारतीय सांकेतिक भाषा (ISL)',
     tagline: 'हर संकेत मायने रखता है। हर आवाज़ सुनी जानी चाहिए।',
-    descPrefix: 'खोजने योग्य A–Z Google Drive वीडियो शब्दकोश के साथ भारतीय सांकेतिक भाषा (ISL) और',
-    descMid: 'अमेरिकन सांकेतिक भाषा (ASL) रीयल-टाइम MediaPipe पहचान का समर्थन करता है',
-    ctaTranslate: 'साइन अनुवाद शुरू करें',
+    descPrefix: 'खोजने योग्य A–Z Google Drive वीडियो शब्दकोश के साथ',
+    descMid: 'भारतीय सांकेतिक भाषा (ISL) रीयल-टाइम MediaPipe पहचान का समर्थन करता है',
+    ctaTranslate: 'ISL अनुवाद शुरू करें',
     ctaChat: 'दो-तरफ़ा लाइव चैट',
-    ctaAcademy: 'साइन अकादमी',
+    ctaAcademy: 'ISL अकादमी',
   },
   home: {
     sec2Tag: '02 · रीयल-टाइम स्टूडियो',
@@ -548,10 +525,10 @@ const HI: AppTranslations = {
     sec5Desc:
       'A–Z अक्षर, 1–10 संख्याएं, दैनिक वाक्यांश, आपातकालीन संकेत और क्विज़ के साथ साइन अकादमी का अभ्यास करें।',
     sec5Btn: 'साइन अकादमी में जाएं',
-    sec6Tag: '06 · द्वि-शब्दकोश',
-    sec6Title: 'ISL वीडियो लाइब्रेरी और ASL शब्दकोश',
+    sec6Tag: '06 · ISL शब्दकोश',
+    sec6Title: 'ISL वीडियो लाइब्रेरी और 3D शब्दकोश',
     sec6DescPrefix: 'खोजने योग्य A–Z ISL Google Drive वीडियो लाइब्रेरी (27 फ़ोल्डर) और',
-    sec6Btn: 'शब्दकोश देखें',
+    sec6Btn: 'ISL शब्दकोश देखें',
     sec7Tag: '07 · कार्यप्रणाली',
     sec7Title: 'यह कैसे काम करता है',
     steps: [
@@ -562,8 +539,8 @@ const HI: AppTranslations = {
       },
       {
         step: '02',
-        title: 'संकेत पहचान',
-        desc: 'ONNX और ज्यामितीय मॉडल सटीक ISL/ASL संकेतों और अक्षरों का मिलान करते हैं।',
+        title: 'ISL संकेत पहचान',
+        desc: 'ONNX और ज्यामितीय मॉडल सटीक ISL संकेतों और ISLRTC अक्षरों का मिलान करते हैं।',
       },
       {
         step: '03',
@@ -591,10 +568,8 @@ const HI: AppTranslations = {
   },
   translator: {
     title: 'लाइव AI सांकेतिक भाषा अनुवादक',
-    subtitleIsl:
+    subtitle:
       'भारतीय सांकेतिक भाषा (ISL) — कैलिब्रेटेड ISL संकेत, रीयल-टाइम MediaPipe ट्रैकिंग और Drive वीडियो खोज।',
-    subtitleAsl:
-      'अमेरिकन सांकेतिक भाषा (ASL) — शब्द, संख्याएं (1–10) या A–Z संकेत करें, फिर वाक्य पूरा करने के लिए हाथ नीचे करें।',
     wordsBtn: 'शब्द और वाक्य',
     testVoice: 'आवाज़ जांचें',
     autoSentence: 'विराम पर स्वतः वाक्य',
@@ -624,33 +599,28 @@ const HI: AppTranslations = {
   },
   conversation: {
     title: 'रीयल-टाइम दो-तरफ़ा बातचीत',
-    subtitleIsl:
+    subtitle:
       'भारतीय सांकेतिक भाषा (ISL) — बाईं ओर संकेत से आवाज़; दाईं ओर आवाज़/टेक्स्ट से ISL Drive वीडियो और 3D संकेत।',
-    subtitleAsl:
-      'अमेरिकन सांकेतिक भाषा (ASL) — बाईं ओर संकेत से आवाज़, दाईं ओर आवाज़/टेक्स्ट से संकेत।',
     deafSide: 'बधिर संकेतकर्ता पक्ष',
     hearingSide: 'सुनने वाले का पक्ष',
     speakOrType: 'जवाब बोलें या लिखें',
     useMic: 'माइक्रोफ़ोन उपयोग करें',
     listening: 'सुन रहा है...',
     quickPhrases: 'त्वरित वाक्यांश:',
-    sendBtnIsl: 'भेजें और ISL संदर्भ दिखाएं',
-    sendBtnAsl: 'भेजें और संकेत दिखाएं',
+    sendBtn: 'भेजें और ISL संदर्भ दिखाएं',
     timelineTitle: 'बातचीत समयरेखा',
     clearConv: 'बातचीत साफ़ करें',
     noMessages: 'अभी कोई संदेश नहीं। शुरू करने के लिए संकेत या संदेश भेजें।',
     deafLabel: 'संकेतकर्ता',
     hearingLabel: 'वक्ता',
     replayAudio: 'आवाज़ फिर सुनें',
-    replaySignsIsl: 'संकेत और Drive वीडियो दिखाएं',
-    replaySignsAsl: 'संकेत फिर दिखाएं',
+    replaySigns: 'संकेत और Drive वीडियो दिखाएं',
   },
   pages: {
-    tutorIslTitle: 'ISL शिक्षण अकादमी',
-    tutorAslTitle: 'ASL शिक्षण अकादमी',
+    tutorTitle: 'ISL शिक्षण अकादमी',
     tutorSubtitle:
-      '360° 3D संकेतों, Google Drive और @ISLRTC वीडियो के साथ इंटरैक्टिव रूप से सांकेतिक भाषा सीखें।',
-    dictTitle: 'SignBridge द्वि-शब्दकोश (ISL और ASL)',
+      '360° 3D संकेतों, Google Drive और @ISLRTC वीडियो के साथ इंटरैक्टिव रूप से भारतीय सांकेतिक भाषा सीखें।',
+    dictTitle: 'भारतीय सांकेतिक भाषा (ISL) शब्दकोश',
     dictSubtitle:
       'खोजने योग्य A–Z ISL Google Drive वीडियो फ़ोल्डर, @ISLRTC वस्तु वीडियो और 3D संकेत देखें।',
     emergencyTitle: 'आपातकालीन संचार बोर्ड (कैमरे के बिना ऑफ़लाइन काम करता है)',

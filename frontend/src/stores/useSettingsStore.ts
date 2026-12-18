@@ -128,7 +128,7 @@ export const useSettingsStore = create<SettingsState>()(
       privacy: DEFAULT_PRIVACY,
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
 
-      setSignLanguage: (signLanguage) => set({ signLanguage }),
+      setSignLanguage: () => set({ signLanguage: 'isl' }),
       setOnline: (isOnline) => set({ isOnline }),
       updateAccessibility: (patch) =>
         set((s) => ({ accessibility: { ...s.accessibility, ...patch } })),
@@ -159,6 +159,14 @@ export const useSettingsStore = create<SettingsState>()(
         recognition: state.recognition,
         privacy: state.privacy,
       }),
+      merge: (persisted, current) => {
+        const p = (persisted as Partial<SettingsState>) || {};
+        return {
+          ...current,
+          ...p,
+          signLanguage: 'isl',
+        };
+      },
     }
   )
 );

@@ -306,7 +306,7 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
               <Video className="w-7 h-7" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-white">Camera Ready for ASL Recognition</h3>
+              <h3 className="text-base font-semibold text-white">Camera Ready for ISL Recognition</h3>
               <p className="text-xs text-[#B8B3A9] mt-1">
                 Video stays on your device. Only normalized hand landmarks are processed in the browser.
               </p>

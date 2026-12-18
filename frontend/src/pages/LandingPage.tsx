@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   Volume2,
 } from 'lucide-react';
-import { ASL_DICTIONARY } from '../data/aslDictionary';
+import { ISL_DICTIONARY } from '../data/islDictionary';
 import { HeroCalibration } from '../components/animations/HeroCalibration';
 import { SectionStaggerItem } from '../components/animations/SectionTransition';
 import { useT } from '../i18n/translations';
@@ -76,7 +76,7 @@ export const LandingPage: React.FC = () => {
       const data = await response.json();
       setFeedbackStatus(
         data.stored
-          ? 'Thank you! Your consented ASL feedback was recorded.'
+          ? 'Thank you! Your consented ISL feedback was recorded.'
           : 'Received (not stored because consent was unchecked).'
       );
       setFeedbackMessage('');
@@ -128,10 +128,10 @@ export const LandingPage: React.FC = () => {
           />
         ))}
 
-        <HeroCalibration signCount={ASL_DICTIONARY.length} />
+        <HeroCalibration signCount={ISL_DICTIONARY.length} />
       </section>
 
-      {/* 2. Start ASL Translation */}
+      {/* 2. Start ISL Translation */}
       <SectionStaggerItem>
       <motion.section
         initial={{ opacity: 0, y: 18 }}
@@ -169,7 +169,7 @@ export const LandingPage: React.FC = () => {
       </motion.section>
       </SectionStaggerItem>
 
-      {/* 3. ASL to Text & Speech + 4. Text & Speech to ASL */}
+      {/* 3. ISL to Text & Speech + 4. Text & Speech to ISL */}
       <motion.section
         initial={{ opacity: 0, y: 18 }}
         whileInView={{ opacity: 1, y: 0 }}
@@ -197,7 +197,7 @@ export const LandingPage: React.FC = () => {
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-              Recognizes facial non-manual markers alongside static &amp; dynamic ASL handshapes
+              Recognizes facial non-manual markers alongside static &amp; dynamic ISL handshapes
             </li>
           </ul>
           <Link to="/translate" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-primary)] hover:underline transition-colors">
@@ -234,7 +234,7 @@ export const LandingPage: React.FC = () => {
         </div>
       </motion.section>
 
-      {/* 5. Learn American Sign Language + 6. ASL Dictionary */}
+      {/* 5. Learn Indian Sign Language + 6. ISL Dictionary */}
       <motion.section
         initial={{ opacity: 0, y: 18 }}
         whileInView={{ opacity: 1, y: 0 }}
@@ -274,7 +274,7 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            {t.home.sec6DescPrefix} {ASL_DICTIONARY.length} ASL &amp; @ISLRTC signs.
+            {t.home.sec6DescPrefix} {ISL_DICTIONARY.length} ISL &amp; @ISLRTC signs.
           </p>
           <Link
             to="/dictionary"
@@ -331,9 +331,8 @@ export const LandingPage: React.FC = () => {
             </h2>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
               SignBridge AI supports <strong className="text-[var(--text-primary)]">Indian Sign Language (ISL)</strong>{' '}
-              through a curated A–Z Drive video library alongside{' '}
-              <strong className="text-[var(--text-primary)]">American Sign Language (ASL)</strong>{' '}
-              real-time MediaPipe recognition, fingerspelling, and a 360° 3D signer.
+              exclusively through a curated A–Z Drive video library, ISLRTC dictionary clips,
+              real-time MediaPipe recognition, and a 360° 3D signer.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <Link to="/about" className="text-sm font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 transition-colors">
@@ -399,14 +398,14 @@ export const LandingPage: React.FC = () => {
               type="text"
               value={feedbackSign}
               onChange={(e) => setFeedbackSign(e.target.value)}
-              placeholder="ASL sign / context (e.g., THANK_YOU - Standard ASL)"
+              placeholder="ISL sign / context (e.g., THANK_YOU - Folder T)"
               className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70"
             />
             <textarea
               rows={3}
               value={feedbackMessage}
               onChange={(e) => setFeedbackMessage(e.target.value)}
-              placeholder="Describe the ASL sign correction, grammar suggestion, or feedback..."
+              placeholder="Describe the ISL sign correction, regional variation, or grammar feedback..."
               required
               className="md:col-span-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70"
             />
@@ -417,7 +416,7 @@ export const LandingPage: React.FC = () => {
                   checked={feedbackConsented}
                   onChange={(e) => setFeedbackConsented(e.target.checked)}
                 />
-                <span>I consent to storing this text feedback to improve ASL accuracy</span>
+                <span>I consent to storing this text feedback to improve ISL accuracy</span>
               </label>
 
               <motion.button

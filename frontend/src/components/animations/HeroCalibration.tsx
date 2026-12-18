@@ -2,7 +2,6 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Camera, GraduationCap, MessageSquareText, Sparkles } from 'lucide-react';
-import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useT } from '../../i18n/translations';
 
 interface HandPoint {
@@ -243,7 +242,6 @@ const CALIBRATION_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) => {
   const prefersReducedMotion = useReducedMotion();
-  const { signLanguage, setSignLanguage } = useSettingsStore();
   const { t } = useT();
 
   const textReveal = (delay: number) =>
@@ -281,32 +279,7 @@ export const HeroCalibration: React.FC<HeroCalibrationProps> = ({ signCount }) =
         >
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold uppercase shadow-[0_0_20px_rgba(214,168,79,0.16)]">
             <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>
-              {signLanguage === 'isl'
-                ? t.hero.badgeIsl
-                : t.hero.badgeAsl}
-            </span>
-          </div>
-
-          <div
-            role="group"
-            aria-label="Hero sign language switcher"
-            className="inline-flex rounded-full border border-[var(--border-color)] bg-[var(--bg-secondary)] p-0.5 text-[11px] font-semibold"
-          >
-            {(['isl', 'asl'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setSignLanguage(mode)}
-                className={`px-3 py-1 rounded-full uppercase transition-all ${
-                  signLanguage === mode
-                    ? 'bg-gradient-to-r from-[#B88932] to-[#EAD9A6] text-[#101010] font-bold shadow-sm'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {mode}
-              </button>
-            ))}
+            <span>{t.hero.badge}</span>
           </div>
         </motion.div>
 

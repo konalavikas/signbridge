@@ -18,9 +18,9 @@ import { useConversationStore } from '../stores/useConversationStore';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { recognitionPipeline } from '../services/ai/signClassifier';
 import { indexedDbService } from '../services/indexedDbService';
-import { translateTextToAsl } from '../services/reverseTranslator';
+import { translateTextToIsl } from '../services/reverseTranslator';
 import { speechService } from '../services/speechService';
-import { ASL_DICTIONARY } from '../data/aslDictionary';
+import { ISL_DICTIONARY } from '../data/islDictionary';
 import {
   extractDriveFolderId,
   getIslDriveFoldersForText,
@@ -35,8 +35,6 @@ export const TwoWayConversationPage: React.FC = () => {
     useTranslatorStore();
   const { messages, addMessage, clearMessages } = useConversationStore();
   const {
-    signLanguage,
-    setSignLanguage,
     speech,
     recognition: recSettings,
     privacy,
@@ -49,16 +47,16 @@ export const TwoWayConversationPage: React.FC = () => {
   const [micError, setMicError] = useState<string | null>(null);
   const [activeReplaySigns, setActiveReplaySigns] = useState<SignDictionaryEntry[]>([]);
   const [activeUnsupported, setActiveUnsupported] = useState<string[]>([]);
-  const [recognitionMode, setRecognitionMode] = useState<'words' | 'asl-alphabets' | 'asl-numbers'>('words');
+  const [recognitionMode, setRecognitionMode] = useState<'words' | 'isl-alphabets' | 'isl-numbers'>('words');
   const [previewIslFolder, setPreviewIslFolder] = useState<IslDriveFolderEntry | null>(null);
 
   useEffect(() => {
-    recognitionPipeline.init(signLanguage);
+    recognitionPipeline.init('isl');
     indexedDbService
       .getAllCalibrationSamples()
       .then((samples) => recognitionPipeline.updateCalibratedSamples(samples))
       .catch(() => {});
-  }, [signLanguage]);
+  }, []);
 
   const handleFrameLandmarks = useCallback(
     async (frame: FrameLandmarks | null, fps: number) => {
@@ -67,12 +65,12 @@ export const TwoWayConversationPage: React.FC = () => {
         unknownThreshold: recSettings.unknownThreshold,
         duplicateCooldownMs: recSettings.duplicateCooldownMs,
         mode: recognitionMode,
-        signLanguage,
+        signLanguage: 'isl',
       });
       setRecognition(result);
       if (result.acceptedGloss) {
         addToken(result.acceptedGloss);
-        const entry = ASL_DICTIONARY.find((s) => s.gloss === result.acceptedGloss);
+        const entry = ISL_DICTIONARY.find((s) => s.gloss === result.acceptedGloss);
         const englishFallback = entry
           ? entry.meanings.en
           : result.acceptedGloss.toLowerCase().replace(/_/g, ' ');
@@ -94,7 +92,6 @@ export const TwoWayConversationPage: React.FC = () => {
       recSettings.unknownThreshold,
       recognitionMode,
       setRecognition,
-      signLanguage,
       speech.language,
       speech.selectedVoiceURI,
       speech.speechRate,
@@ -124,7 +121,7 @@ export const TwoWayConversationPage: React.FC = () => {
     const text = hearingInput.trim();
     if (!text) return;
 
-    const reverse = translateTextToAsl(text);
+    const reverse = translateTextToIsl(text);
     setLastHearingReply(text);
     setActiveReplaySigns(reverse.matchedSigns);
     setActiveUnsupported(reverse.unsupportedTokens);
@@ -200,10 +197,9 @@ export const TwoWayConversationPage: React.FC = () => {
     }
   };
 
-  const activeIslFolders =
-    signLanguage === 'isl' && lastHearingReply
-      ? getIslDriveFoldersForText(lastHearingReply)
-      : [];
+  const activeIslFolders = lastHearingReply
+    ? getIslDriveFoldersForText(lastHearingReply)
+    : [];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
@@ -213,35 +209,11 @@ export const TwoWayConversationPage: React.FC = () => {
             {t.conversation.title}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            {signLanguage === 'isl'
-              ? t.conversation.subtitleIsl
-              : t.conversation.subtitleAsl}
+            {t.conversation.subtitle}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Conversation sign language mode"
-            className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-xs font-semibold"
-          >
-            {(['isl', 'asl'] as const).map((langMode) => (
-              <button
-                key={langMode}
-                type="button"
-                onClick={() => setSignLanguage(langMode)}
-                aria-pressed={signLanguage === langMode}
-                className={`px-3 py-1.5 rounded-lg uppercase transition-all ${
-                  signLanguage === langMode
-                    ? 'btn-gold-primary'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {langMode}
-              </button>
-            ))}
-          </div>
-
           <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)] cursor-pointer">
             <input
               type="checkbox"
@@ -259,7 +231,7 @@ export const TwoWayConversationPage: React.FC = () => {
         <section aria-label="Deaf Signer Workspace" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] text-xs font-semibold inline-block">
-              {t.conversation.deafSide} ({signLanguage === 'isl' ? 'ISL / Sign → Speech' : 'ASL → Speech'})
+              {t.conversation.deafSide} (ISL / Sign → Speech)
             </div>
             <div className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-[11px]">
               <button
@@ -279,30 +251,30 @@ export const TwoWayConversationPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setRecognitionMode('asl-alphabets');
+                  setRecognitionMode('isl-alphabets');
                   recognitionPipeline.reset();
                 }}
                 className={`px-2.5 py-1 rounded-lg font-semibold ${
-                  recognitionMode === 'asl-alphabets'
+                  recognitionMode === 'isl-alphabets'
                     ? 'btn-gold-primary'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {signLanguage === 'isl' ? 'A–Z' : 'ASL A–Z'}
+                ISL A–Z
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setRecognitionMode('asl-numbers');
+                  setRecognitionMode('isl-numbers');
                   recognitionPipeline.reset();
                 }}
                 className={`px-2.5 py-1 rounded-lg font-semibold ${
-                  recognitionMode === 'asl-numbers'
+                  recognitionMode === 'isl-numbers'
                     ? 'btn-gold-primary'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                1–10
+                0–10
               </button>
             </div>
           </div>
@@ -314,7 +286,7 @@ export const TwoWayConversationPage: React.FC = () => {
         {/* Hearing Person's Side */}
         <section aria-label="Hearing Person Workspace" className="space-y-4">
           <div className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-500 text-xs font-semibold inline-block">
-            {t.conversation.hearingSide} ({signLanguage === 'isl' ? 'Speech / Text → ISL' : 'Speech / Text → ASL'})
+            {t.conversation.hearingSide} (Speech / Text → ISL)
           </div>
 
           <form
@@ -350,11 +322,7 @@ export const TwoWayConversationPage: React.FC = () => {
               rows={3}
               value={hearingInput}
               onChange={(e) => setHearingInput(e.target.value)}
-              placeholder={
-                signLanguage === 'isl'
-                  ? "Type or dictate an ISL message (e.g., 'How are you doing?', 'Good morning, tea please')"
-                  : "Type or dictate a message (e.g., 'How are you doing?', 'Hello, please wait, water is here')"
-              }
+              placeholder="Type or dictate an ISL message (e.g., 'How are you doing?', 'Good morning, tea please')"
               aria-label="Hearing person reply message"
               className="w-full rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70"
             />
@@ -387,13 +355,11 @@ export const TwoWayConversationPage: React.FC = () => {
               className="btn-gold-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl disabled:opacity-40 text-xs font-semibold"
             >
               <Send className="w-4 h-4" />
-              <span>
-                {signLanguage === 'isl' ? t.conversation.sendBtnIsl : t.conversation.sendBtnAsl}
-              </span>
+              <span>{t.conversation.sendBtn}</span>
             </button>
           </form>
 
-          {signLanguage === 'isl' && activeIslFolders.length > 0 && (
+          {activeIslFolders.length > 0 && (
             <div className="glass-card rounded-2xl p-4 space-y-2.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)]">
                 <FolderOpen className="w-4 h-4" />
@@ -528,7 +494,7 @@ export const TwoWayConversationPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        const matched = ASL_DICTIONARY.filter((s) =>
+                        const matched = ISL_DICTIONARY.filter((s) =>
                           msg.matchedSignIds?.includes(s.id)
                         );
                         setLastHearingReply(msg.originalText);
@@ -537,7 +503,7 @@ export const TwoWayConversationPage: React.FC = () => {
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs text-[var(--text-primary)]"
                     >
-                      <span>{signLanguage === 'isl' ? t.conversation.replaySignsIsl : t.conversation.replaySignsAsl}</span>
+                      <span>{t.conversation.replaySigns}</span>
                     </button>
                   )}
                 </div>

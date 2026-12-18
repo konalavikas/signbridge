@@ -1,34 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { translateTextToAsl } from '../services/reverseTranslator';
+import { translateTextToIsl } from '../services/reverseTranslator';
 
 describe('reverseTranslator', () => {
-  it('maps English input to ASL glosses and places WH-words at the end', () => {
-    const res = translateTextToAsl('Where is the bathroom');
-    expect(res.aslGlossSequence).toEqual(['BATHROOM', 'WHERE']);
+  it('maps English input to ISL glosses and places WH-words at the end', () => {
+    const res = translateTextToIsl('Where is the bathroom');
+    expect(res.islGlossSequence).toEqual(['BATHROOM', 'WHERE']);
     expect(res.unsupportedTokens).toEqual([]);
   });
 
   it('reports unsupported words honestly instead of fabricating signs', () => {
-    const res = translateTextToAsl('Hello astronaut');
-    expect(res.aslGlossSequence).toEqual(['HELLO']);
+    const res = translateTextToIsl('Hello astronaut');
+    expect(res.islGlossSequence).toEqual(['HELLO']);
     expect(res.unsupportedTokens).toEqual(['astronaut']);
   });
 
   it('translates everyday conversational phrases including are, you, doing cleanly', () => {
-    const howDoing = translateTextToAsl('How are you doing?');
-    expect(howDoing.aslGlossSequence).toEqual(['YOU', 'DO', 'HOW']);
+    const howDoing = translateTextToIsl('How are you doing?');
+    expect(howDoing.islGlossSequence).toEqual(['YOU', 'DO', 'HOW']);
     expect(howDoing.unsupportedTokens).toEqual([]);
 
-    const whatDoing = translateTextToAsl('What are you doing?');
-    expect(whatDoing.aslGlossSequence).toEqual(['YOU', 'DO', 'WHAT']);
+    const whatDoing = translateTextToIsl('What are you doing?');
+    expect(whatDoing.islGlossSequence).toEqual(['YOU', 'DO', 'WHAT']);
     expect(whatDoing.unsupportedTokens).toEqual([]);
 
-    const fineReply = translateTextToAsl("I'm fine, thank you!");
-    expect(fineReply.aslGlossSequence).toEqual(['I', 'FINE', 'THANK_YOU']);
+    const fineReply = translateTextToIsl("I'm fine, thank you!");
+    expect(fineReply.islGlossSequence).toEqual(['I', 'FINE', 'THANK_YOU']);
     expect(fineReply.unsupportedTokens).toEqual([]);
 
-    const everydayMix = translateTextToAsl('Good morning teacher, tea or water please, wait here');
-    expect(everydayMix.aslGlossSequence).toEqual([
+    const everydayMix = translateTextToIsl('Good morning teacher, tea or water please, wait here');
+    expect(everydayMix.islGlossSequence).toEqual([
       'GOOD',
       'MORNING',
       'TEACHER',
@@ -42,12 +42,12 @@ describe('reverseTranslator', () => {
   });
 
   it('translates daily @ISLRTC object vocabulary across pen, tables, chair, bag, and phone', () => {
-    const res = translateTextToAsl('Please bring pen, paper, tables, chair, bag, and bottle');
-    expect(res.aslGlossSequence).toEqual(['PLEASE', 'PEN', 'PAPER', 'TABLE', 'CHAIR', 'BAG', 'BOTTLE']);
+    const res = translateTextToIsl('Please bring pen, paper, tables, chair, bag, and bottle');
+    expect(res.islGlossSequence).toEqual(['PLEASE', 'PEN', 'PAPER', 'TABLE', 'CHAIR', 'BAG', 'BOTTLE']);
     expect(res.unsupportedTokens).toEqual(['bring']);
 
-    const clean = translateTextToAsl('I need a pen, paper, tables, chair, and water bottle please');
-    expect(clean.aslGlossSequence).toEqual([
+    const clean = translateTextToIsl('I need a pen, paper, tables, chair, and water bottle please');
+    expect(clean.islGlossSequence).toEqual([
       'I',
       'NEED',
       'PEN',

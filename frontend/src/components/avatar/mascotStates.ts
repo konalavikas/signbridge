@@ -18,7 +18,7 @@ export const MASCOT_STATES: MascotStateMeta[] = [
   { id: 'hello_wave', label: 'Hello Wave', description: 'Friendly open-palm wave greeting' },
   { id: 'listening', label: 'Listening', description: 'Attentive head tilt with pulsing headphone sensors' },
   { id: 'explaining', label: 'Explaining', description: 'Expressive open-hand conversational gestures' },
-  { id: 'sign_mode', label: 'Sign Mode', description: 'Active chest-to-shoulder ASL ready framing' },
+  { id: 'sign_mode', label: 'Sign Mode', description: 'Active chest-to-shoulder ISL ready framing' },
   { id: 'ai_processing', label: 'AI Processing', description: 'Analytical posture with active smart-glasses pulse' },
   { id: 'success', label: 'Success', description: 'Celebratory thumbs-up and emerald recognition glow' },
 ];

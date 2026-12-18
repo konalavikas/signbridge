@@ -35,7 +35,7 @@ export const SignDemonstrationPlayer: React.FC<SignDemonstrationPlayerProps> = (
   unsupportedTokens = [],
   language = 'en',
   avatarVariant = 'stylized',
-  modeLabel = 'ASL Sign Sequence',
+  modeLabel = 'ISL Sign Sequence',
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [speed, setSpeed] = useState(1);
@@ -79,7 +79,7 @@ export const SignDemonstrationPlayer: React.FC<SignDemonstrationPlayerProps> = (
         <p className="text-sm font-medium text-[var(--text-primary)]">
           {driveMatchesForUnsupported.length > 0
             ? 'Word not in 3D server dictionary — playing matching Google Drive sign folder inside website:'
-            : 'No matching ASL signs found for the entered phrase yet.'}
+            : 'No matching ISL signs found for the entered phrase yet.'}
         </p>
         {unsupportedTokens.length > 0 && driveMatchesForUnsupported.length > 0 && (
           <div className="space-y-3">

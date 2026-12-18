@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Database, Play, Save, Trash2 } from 'lucide-react';
-import { ASL_DICTIONARY } from '../data/aslDictionary';
+import { ISL_DICTIONARY } from '../data/islDictionary';
 import { WebcamSignCanvas } from '../components/camera/WebcamSignCanvas';
 import { extractFrameFeatureVector } from '../services/ai/landmarkProcessor';
 import { indexedDbService } from '../services/indexedDbService';
@@ -102,7 +102,7 @@ export const CalibrationPage: React.FC = () => {
           <div className="rounded-2xl border border-slate-700/60 bg-slate-900/70 p-5 space-y-4">
             <div className="flex flex-wrap items-center gap-3">
               <label htmlFor="cal-gloss" className="text-xs font-semibold text-slate-300">
-                Target ASL Sign:
+                Target ISL Sign:
               </label>
               <select
                 id="cal-gloss"
@@ -110,7 +110,7 @@ export const CalibrationPage: React.FC = () => {
                 onChange={(e) => setSelectedGloss(e.target.value)}
                 className="flex-1 min-w-[180px] rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"
               >
-                {ASL_DICTIONARY.map((entry) => (
+                {ISL_DICTIONARY.map((entry) => (
                   <option key={entry.id} value={entry.gloss}>
                     {entry.gloss} — {entry.meanings.en}
                   </option>

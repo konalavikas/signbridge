@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, Cpu, HelpCircle, Plus, RotateCcw } from 'lucide-react';
 import type { RecognitionResult, RecognitionStatus } from '../../types/sign';
-import { ASL_DICTIONARY } from '../../data/aslDictionary';
+import { ISL_DICTIONARY } from '../../data/islDictionary';
 import { AiVisionGraphic } from '../common/AiVisionGraphic';
 
 interface RecognitionStatusPanelProps {
@@ -61,7 +61,7 @@ export const RecognitionStatusPanel: React.FC<RecognitionStatusPanelProps> = ({
       });
       setCorrectionStatus(
         resp.ok
-          ? `Saved correction (${predicted} → ${corrected}) for ASL model improvement.`
+          ? `Saved correction (${predicted} → ${corrected}) for ISL model improvement.`
           : 'Could not save correction to backend.'
       );
     } catch {
@@ -221,10 +221,10 @@ export const RecognitionStatusPanel: React.FC<RecognitionStatusPanelProps> = ({
           <select
             value={manualGloss}
             onChange={(e) => setManualGloss(e.target.value)}
-            aria-label="Select ASL sign gloss manually"
+            aria-label="Select ISL sign gloss manually"
             className="flex-1 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-slate-100"
           >
-            {ASL_DICTIONARY.map((entry) => (
+            {ISL_DICTIONARY.map((entry) => (
               <option key={entry.id} value={entry.gloss}>
                 {entry.gloss} — {entry.meanings.en}
               </option>
@@ -241,7 +241,7 @@ export const RecognitionStatusPanel: React.FC<RecognitionStatusPanelProps> = ({
             type="button"
             onClick={handleSubmitCorrection}
             className="px-3 py-2 rounded-xl border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-200 text-xs font-semibold"
-            title="Report corrected ASL sign with opt-in consent"
+            title="Report corrected ISL sign with opt-in consent"
           >
             Report Fix
           </button>

@@ -20,7 +20,6 @@ import {
   dist3D,
   isFingerExtended,
   isThumbExtendedOut,
-  predictAlphabetFromFrame,
   predictIslAlphabetFromFrame,
   predictNumberFromFrame,
   selectActiveSigningHand,
@@ -47,7 +46,7 @@ export class OnnxSignClassifier implements SignClassifierAdapter {
   private labels: string[] = [];
   private featureDim = 126;
 
-  async load(modelUrl = '/models/asl_sign_classifier.onnx', metaUrl = '/models/model_metadata.json'): Promise<boolean> {
+  async load(modelUrl = '/models/isl_sign_classifier.onnx', metaUrl = '/models/isl_model_metadata.json'): Promise<boolean> {
     try {
       const metaRes = await fetch(metaUrl);
       if (!metaRes.ok) return false;
@@ -341,20 +340,11 @@ export class GeometricLandmarkClassifier {
       ];
     }
 
-    // 3. LOVE_YOU (ASL ILY: thumb + index + pinky)
-    if (thumb && index && !middle && !ring && pinky) {
-      return [
-        { gloss: 'LOVE_YOU', confidence: 0.87, isUnknown: false, source: 'geometric' },
-        { gloss: 'CALL', confidence: 0.08, isUnknown: false, source: 'geometric' },
-        { gloss: 'HELLO', confidence: 0.05, isUnknown: false, source: 'geometric' },
-      ];
-    }
-
-    // 4. CALL (ASL Y handshape: thumb + pinky)
+    // 3. CALL (thumb + pinky extended near ear/cheek)
     if (thumb && !index && !middle && !ring && pinky) {
       return [
         { gloss: 'CALL', confidence: 0.85, isUnknown: false, source: 'geometric' },
-        { gloss: 'LOVE_YOU', confidence: 0.1, isUnknown: false, source: 'geometric' },
+        { gloss: 'HELLO', confidence: 0.1, isUnknown: false, source: 'geometric' },
         { gloss: 'HELP', confidence: 0.05, isUnknown: false, source: 'geometric' },
       ];
     }
@@ -400,7 +390,7 @@ export class GeometricLandmarkClassifier {
       ];
     }
 
-    // 8. 3 fingers (index, middle, ring - ASL W) -> WATER
+    // 8. 3 fingers (index, middle, ring) -> WATER
     if (index && middle && ring && !pinky) {
       return [
         { gloss: 'WATER', confidence: 0.87, isUnknown: false, source: 'geometric' },
@@ -498,17 +488,16 @@ export interface PipelineConfig {
   confidenceThreshold: number;
   unknownThreshold: number;
   duplicateCooldownMs: number;
-  mode?: 'words' | 'asl-alphabets' | 'asl-numbers';
+  mode?: 'words' | 'isl-alphabets' | 'isl-numbers';
   signLanguage?: SignLanguageMode;
 }
 
 /**
- * Stateful real-time recognition pipeline:
+ * Stateful real-time ISL recognition pipeline:
  * handles temporal buffering, sign boundary detection, duplicate prevention, and confidence gating.
  */
 export class RecognitionPipeline {
   private islOnnxClassifier = new OnnxSignClassifier();
-  private aslOnnxClassifier = new OnnxSignClassifier();
   private calibratedClassifier = new PersonalizedKnnClassifier();
   private geometricClassifier = new GeometricLandmarkClassifier();
   private frameBuffer: number[][] = [];
@@ -518,34 +507,22 @@ export class RecognitionPipeline {
   private lastAcceptedGloss: string | null = null;
   private lastAcceptedTime = 0;
   private voteWindow: string[] = [];
-  private activeSignLanguage: SignLanguageMode = 'isl';
   private islChecked = false;
-  private aslChecked = false;
 
-  setSignLanguage(mode: SignLanguageMode): void {
-    this.activeSignLanguage = mode;
+  setSignLanguage(_mode: SignLanguageMode): void {
+    // Strictly Indian Sign Language (ISL)
   }
 
   private getActiveOnnxClassifier(): OnnxSignClassifier {
-    return this.activeSignLanguage === 'isl'
-      ? this.islOnnxClassifier
-      : this.aslOnnxClassifier;
+    return this.islOnnxClassifier;
   }
 
-  async init(signLanguage: SignLanguageMode = 'isl'): Promise<void> {
-    this.activeSignLanguage = signLanguage;
+  async init(_signLanguage: SignLanguageMode = 'isl'): Promise<void> {
     if (!this.islChecked) {
       this.islChecked = true;
       await this.islOnnxClassifier.load(
         '/models/isl_sign_classifier.onnx',
         '/models/isl_model_metadata.json'
-      );
-    }
-    if (!this.aslChecked) {
-      this.aslChecked = true;
-      await this.aslOnnxClassifier.load(
-        '/models/asl_sign_classifier.onnx',
-        '/models/model_metadata.json'
       );
     }
   }
@@ -567,7 +544,7 @@ export class RecognitionPipeline {
   ): Promise<RecognitionResult> {
     const start = performance.now();
     if (config.signLanguage) {
-      this.activeSignLanguage = config.signLanguage;
+      this.setSignLanguage(config.signLanguage);
     }
 
     if (!frame || frame.handedness.length === 0) {
@@ -607,7 +584,7 @@ export class RecognitionPipeline {
       this.frameBuffer.shift();
     }
 
-    // Reject high-speed transition spikes while allowing dynamic ASL gestures (e.g., HELLO, THANK_YOU, J, Z)
+    // Reject high-speed transition spikes while allowing dynamic ISL gestures (e.g., HELLO, THANK_YOU, J)
     if (motion > 0.25) {
       this.voteWindow = [];
       return {
@@ -658,21 +635,15 @@ export class RecognitionPipeline {
     }
 
     let predictions: SignPrediction[];
-    const useAslAlphabets = config.mode === 'asl-alphabets';
-    const useAslNumbers = config.mode === 'asl-numbers';
+    const useIslAlphabets = config.mode === 'isl-alphabets';
+    const useIslNumbers = config.mode === 'isl-numbers';
 
-    if (useAslAlphabets) {
-      predictions =
-        this.activeSignLanguage === 'isl'
-          ? predictIslAlphabetFromFrame(frame, {
-              indexTips: this.indexTipTrail,
-              pinkyTips: this.pinkyTipTrail,
-            })
-          : predictAlphabetFromFrame(frame, {
-              indexTips: this.indexTipTrail,
-              pinkyTips: this.pinkyTipTrail,
-            });
-    } else if (useAslNumbers) {
+    if (useIslAlphabets) {
+      predictions = predictIslAlphabetFromFrame(frame, {
+        indexTips: this.indexTipTrail,
+        pinkyTips: this.pinkyTipTrail,
+      });
+    } else if (useIslNumbers) {
       predictions = predictNumberFromFrame(frame);
     } else if (activeMode === 'onnx') {
       const onnxPreds = await this.getActiveOnnxClassifier().predict(this.frameBuffer);
@@ -713,13 +684,11 @@ export class RecognitionPipeline {
         fps,
         modelAvailable: true,
         modelMode: activeMode,
-        message: useAslAlphabets
-          ? this.activeSignLanguage === 'isl'
-            ? 'Show one or both hands clearly in front of the camera for Indian Sign Language (ISLRTC A–Z) alphabets.'
-            : 'Show one clear handshape in front of the camera for official one-handed ASL A–Z fingerspelling.'
-          : useAslNumbers
-            ? 'Show one clear handshape in front of the camera for ASL numbers 1–10 (or 0).'
-            : 'Unknown or unsupported ASL sign. Please repeat or select manually.',
+        message: useIslAlphabets
+          ? 'Show one or both hands clearly in front of the camera for Indian Sign Language (ISLRTC A–Z) alphabets.'
+          : useIslNumbers
+            ? 'Show one clear handshape in front of the camera for ISL numbers 1–10 (or 0).'
+            : 'Unknown or unsupported ISL sign. Please repeat or select manually.',
       };
     }
 

@@ -14,7 +14,7 @@ import {
   Sliders,
   Sparkles,
 } from 'lucide-react';
-import { ASL_DICTIONARY } from '../data/aslDictionary';
+import { ISL_DICTIONARY } from '../data/islDictionary';
 import { SectionStaggerItem } from '../components/animations/SectionTransition';
 import { useT } from '../i18n/translations';
 
@@ -26,7 +26,7 @@ export const AboutPage: React.FC = () => {
         <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-primary)] text-xs font-semibold uppercase tracking-wider">
             <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>Dual Language Support · Indian Sign Language (ISL) &amp; American Sign Language (ASL)</span>
+            <span>Indian Sign Language (ISL) Only · Authentic SignBridge AI</span>
           </div>
 
           <div className="space-y-2">
@@ -35,17 +35,17 @@ export const AboutPage: React.FC = () => {
             </h1>
             <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-3xl">
               Every Sign Matters. Every Voice Deserves to Be Heard. SignBridge AI is a local-first,
-              two-way sign language platform centering <strong className="text-[var(--text-primary)]">Indian Sign Language (ISL)</strong>{' '}
-              video reference libraries alongside <strong className="text-[var(--text-primary)]">American Sign Language (ASL)</strong>{' '}
-              real-time vision landmarks, grammar construction, and a unified 360° 3D signer avatar.
+              two-way sign language platform built exclusively for <strong className="text-[var(--text-primary)]">Indian Sign Language (ISL)</strong>,
+              combining real-time MediaPipe vision landmarks, ISLRTC A–Z &amp; object video libraries,
+              SOV/WH-final grammar construction, and a unified 360° 3D signer avatar.
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
             <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/85 p-3.5">
               <p className="text-[11px] uppercase tracking-wider text-[var(--accent-primary)] font-semibold">Vocabulary</p>
-              <p className="text-lg font-bold text-[var(--text-primary)]">27 ISL + {ASL_DICTIONARY.length} ASL</p>
-              <p className="text-[11px] text-[var(--text-secondary)]">Drive A–Z videos &amp; 3D signs</p>
+              <p className="text-lg font-bold text-[var(--text-primary)]">{ISL_DICTIONARY.length} ISL Signs</p>
+              <p className="text-[11px] text-[var(--text-secondary)]">27 Drive A–Z folders &amp; 3D signs</p>
             </div>
             <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/85 p-3.5">
               <p className="text-[11px] uppercase tracking-wider text-[var(--accent-primary)] font-semibold">3D Signer</p>
@@ -73,11 +73,11 @@ export const AboutPage: React.FC = () => {
             <h2 className="text-xl font-bold text-[var(--text-primary)]">Why SignBridge AI Exists</h2>
           </div>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            Deaf and hard-of-hearing individuals across North America use American Sign Language (ASL) as their
+            Deaf and hard-of-hearing individuals across India use Indian Sign Language (ISL) as their
             primary language, yet public service desks, hospitals, schools, and transit hubs rarely have
             qualified interpreters on site. SignBridge AI is built as a respectful, assistive bridge—not a
             replacement for human interpreters—combining real-time vision landmarks, confidence-gated AI,
-            authentic ASL grammar construction, and spoken output.
+            authentic ISL grammar construction, and multilingual spoken output.
           </p>
         </section>
       </SectionStaggerItem>
@@ -87,13 +87,13 @@ export const AboutPage: React.FC = () => {
           <div className="glass-card rounded-3xl p-6 space-y-3">
             <div className="flex items-center gap-2 text-[var(--accent-primary)] font-semibold">
               <Globe className="w-5 h-5" />
-              <h2 className="text-xl font-bold text-[var(--text-primary)]">ASL Grammar Is Not Word-for-Word English</h2>
+              <h2 className="text-xl font-bold text-[var(--text-primary)]">ISL Grammar Is Not Word-for-Word English</h2>
             </div>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              ASL has its own distinct grammar, often using Topic-Comment structure, Time-Topic-Comment order,
+              ISL has its own distinct grammar, typically using Subject-Object-Verb / Topic-Comment order,
               WH-final questions (e.g., <code className="text-[var(--text-primary)]">BATHROOM + WHERE</code> or{' '}
               <code className="text-[var(--text-primary)]">I + WATER + WANT</code>), and facial non-manual markers.
-              SignBridge AI preserves recognized ASL glosses for transparency while constructing natural spoken
+              SignBridge AI preserves recognized ISL glosses for transparency while constructing natural spoken
               English, Telugu, or Hindi sentences.
             </p>
           </div>
@@ -114,7 +114,7 @@ export const AboutPage: React.FC = () => {
               </li>
               <li>
                 • The unified Three.js 3D SignBridge signer provides 360° visual sign &amp; assistant playback
-                and remains continuously refined alongside ASL-fluent review.
+                and remains continuously refined alongside ISL-fluent review.
               </li>
             </ul>
           </div>
@@ -129,10 +129,10 @@ export const AboutPage: React.FC = () => {
           </div>
           <ol className="text-sm text-[var(--text-secondary)] space-y-2 list-decimal list-inside leading-relaxed">
             <li>Open <strong className="text-[var(--text-primary)]">Live Translator</strong> (or <strong className="text-[var(--text-primary)]">Two-Way Chat</strong>) as a Deaf signer at a public service desk.</li>
-            <li>Sign or simulate <code className="text-[var(--text-primary)]">I + WATER + WANT</code>; observe ASL Topic-Comment construction into &quot;I want some water.&quot;</li>
+            <li>Sign or simulate <code className="text-[var(--text-primary)]">I + WATER + WANT</code>; observe ISL SOV / Topic-Comment construction into &quot;I want some water.&quot;</li>
             <li>Click <strong className="text-[var(--text-primary)]">Confirm Sentence</strong>, then <strong className="text-[var(--text-primary)]">Speak</strong> in EN, TE, or HI.</li>
-            <li>On the Hearing Person&apos;s side, speak or type a reply to play sequential 360° 3D ASL demonstrations.</li>
-            <li>Test <strong className="text-[var(--text-primary)]">Unknown Sign Rejection</strong> and open <strong className="text-[var(--text-primary)]">ASL Academy</strong> to inspect lessons in 360° view.</li>
+            <li>On the Hearing Person&apos;s side, speak or type a reply to play sequential 360° 3D ISL &amp; ISLRTC Drive demonstrations.</li>
+            <li>Test <strong className="text-[var(--text-primary)]">Unknown Sign Rejection</strong> and open <strong className="text-[var(--text-primary)]">ISL Academy</strong> to inspect lessons in 360° view.</li>
             <li>Open the <strong className="text-[var(--text-primary)]">Emergency Board</strong> to verify zero-latency offline phrase communication.</li>
           </ol>
 
@@ -157,7 +157,7 @@ export const AboutPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-xs font-semibold transition-colors"
             >
               <GraduationCap className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-              ASL Academy
+              ISL Academy
             </Link>
             <Link
               to="/dictionary"

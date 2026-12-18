@@ -11,7 +11,7 @@ import {
   Search,
   Video,
 } from 'lucide-react';
-import { CATEGORY_LABELS, ASL_DICTIONARY } from '../data/aslDictionary';
+import { CATEGORY_LABELS, ISL_DICTIONARY } from '../data/islDictionary';
 import {
   extractDriveFolderId,
   ISL_DRIVE_FOLDERS,
@@ -21,13 +21,13 @@ import { SignDemonstrationPlayer } from '../components/sign/SignDemonstrationPla
 import { indexedDbService } from '../services/indexedDbService';
 import { buildSentenceFromTokens } from '../services/sentenceBuilder';
 import { useSettingsStore } from '../stores/useSettingsStore';
-import type { SignCategory, SignDictionaryEntry, SignLanguageMode } from '../types/sign';
+import type { SignCategory, SignDictionaryEntry } from '../types/sign';
 import { useT } from '../i18n/translations';
 
 export const DictionaryPage: React.FC = () => {
   const { t, lang } = useT();
-  const { speech, signLanguage, setSignLanguage } = useSettingsStore();
-  const [activeLibrary, setActiveLibrary] = useState<SignLanguageMode>(signLanguage);
+  const { speech } = useSettingsStore();
+  const [activeLibrary, setActiveLibrary] = useState<'drive' | 'signs'>('drive');
 
   // ISL Google Drive A-Z Library state
   const [islQuery, setIslQuery] = useState('');
@@ -35,16 +35,12 @@ export const DictionaryPage: React.FC = () => {
   const [copiedSrNo, setCopiedSrNo] = useState<number | null>(null);
   const [previewFolder, setPreviewFolder] = useState<IslDriveFolderEntry | null>(null);
 
-  // Interactive ASL Dictionary state
+  // Interactive ISL Dictionary state
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | SignCategory>('all');
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
-  const [selected, setSelected] = useState<SignDictionaryEntry>(ASL_DICTIONARY[0]);
-
-  useEffect(() => {
-    setActiveLibrary(signLanguage);
-  }, [signLanguage]);
+  const [selected, setSelected] = useState<SignDictionaryEntry>(ISL_DICTIONARY[0]);
 
   useEffect(() => {
     indexedDbService
@@ -95,7 +91,7 @@ export const DictionaryPage: React.FC = () => {
     return matchesLetter && matchesQuery;
   });
 
-  const filteredAsl = ASL_DICTIONARY.filter((item) => {
+  const filteredSigns = ISL_DICTIONARY.filter((item) => {
     const matchesCat = category === 'all' || item.category === category;
     const q = query.toLowerCase();
     const matchesQuery =
@@ -108,7 +104,7 @@ export const DictionaryPage: React.FC = () => {
   });
 
   const recentSigns = recentIds
-    .map((id) => ASL_DICTIONARY.find((s) => s.id === id))
+    .map((id) => ISL_DICTIONARY.find((s) => s.id === id))
     .filter((s): s is SignDictionaryEntry => Boolean(s));
 
   const masterFolder = ISL_DRIVE_FOLDERS[0];
@@ -125,7 +121,7 @@ export const DictionaryPage: React.FC = () => {
             {lang === 'en' ? (
               <>
                 Browse the <strong className="text-[var(--text-primary)]">A–Z ISL Google Drive Video Library</strong> (27 folders)
-                or explore the <strong className="text-[var(--text-primary)]">Interactive ASL Dictionary</strong> ({ASL_DICTIONARY.length} verified signs with 360° 3D signer).
+                or explore the <strong className="text-[var(--text-primary)]">Interactive ISL 3D Dictionary</strong> ({ISL_DICTIONARY.length} verified ISL signs &amp; @ISLRTC videos).
               </>
             ) : (
               t.pages.dictSubtitle
@@ -135,19 +131,16 @@ export const DictionaryPage: React.FC = () => {
 
         <div
           role="tablist"
-          aria-label="Dictionary sign language tabs"
+          aria-label="ISL Dictionary view tabs"
           className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-1 text-xs font-semibold"
         >
           <button
             type="button"
             role="tab"
-            aria-selected={activeLibrary === 'isl'}
-            onClick={() => {
-              setActiveLibrary('isl');
-              setSignLanguage('isl');
-            }}
+            aria-selected={activeLibrary === 'drive'}
+            onClick={() => setActiveLibrary('drive')}
             className={`px-3.5 py-2 rounded-lg transition-all ${
-              activeLibrary === 'isl'
+              activeLibrary === 'drive'
                 ? 'btn-gold-primary'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
@@ -157,23 +150,20 @@ export const DictionaryPage: React.FC = () => {
           <button
             type="button"
             role="tab"
-            aria-selected={activeLibrary === 'asl'}
-            onClick={() => {
-              setActiveLibrary('asl');
-              setSignLanguage('asl');
-            }}
+            aria-selected={activeLibrary === 'signs'}
+            onClick={() => setActiveLibrary('signs')}
             className={`px-3.5 py-2 rounded-lg transition-all ${
-              activeLibrary === 'asl'
+              activeLibrary === 'signs'
                 ? 'btn-gold-primary'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            ASL 3D Sign Dictionary ({ASL_DICTIONARY.length})
+            ISL 3D Sign Dictionary ({ISL_DICTIONARY.length})
           </button>
         </div>
       </div>
 
-      {activeLibrary === 'isl' ? (
+      {activeLibrary === 'drive' ? (
         <div className="space-y-6">
           {/* Featured Master Repository Banner */}
           <div className="glass-card rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -385,7 +375,7 @@ export const DictionaryPage: React.FC = () => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search by gloss or meaning (English, Telugu, Hindi)..."
-                aria-label="Search ASL sign dictionary"
+                aria-label="Search ISL sign dictionary"
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70"
               />
             </div>
@@ -406,12 +396,12 @@ export const DictionaryPage: React.FC = () => {
           <div className="grid lg:grid-cols-12 gap-6 items-start">
             {/* Sign List */}
             <div className="lg:col-span-5 space-y-3 max-h-[600px] overflow-y-auto pr-1">
-              {filteredAsl.length === 0 ? (
+              {filteredSigns.length === 0 ? (
                 <div className="glass-card p-6 rounded-2xl text-center text-sm text-[var(--text-secondary)]">
                   No signs match your search.
                 </div>
               ) : (
-                filteredAsl.map((item) => {
+                filteredSigns.map((item) => {
                   const isFav = favorites.includes(item.id);
                   const isSelected = selected.id === item.id;
                   return (
@@ -482,9 +472,9 @@ export const DictionaryPage: React.FC = () => {
                   <div>License: <strong className="text-[var(--text-primary)]">{selected.license}</strong></div>
                 </div>
 
-                {selected.aslGrammarNote && (
+                {selected.grammarNote && (
                   <p className="text-[var(--text-primary)] bg-[var(--bg-secondary)] border border-[var(--accent-primary)]/35 rounded-xl p-3">
-                    <strong className="text-[var(--accent-primary)]">ASL Grammar Note:</strong> {selected.aslGrammarNote}
+                    <strong className="text-[var(--accent-primary)]">ISL Grammar Note:</strong> {selected.grammarNote}
                   </p>
                 )}
 
@@ -503,7 +493,7 @@ export const DictionaryPage: React.FC = () => {
                   return (
                     <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-1">
                       <div className="text-[11px] font-semibold text-[var(--accent-primary)]">
-                        ASL Usage Example ({exampleTokens.join(' + ')})
+                        ISL Usage Example ({exampleTokens.join(' + ')})
                       </div>
                       <div className="text-[var(--text-primary)]">
                         {ex.translations[speech.language] || ex.suggestedSentence}

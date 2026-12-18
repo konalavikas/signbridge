@@ -43,8 +43,6 @@ export const AppLayout: React.FC = () => {
   const location = useLocation();
   const outlet = useOutlet();
   const {
-    signLanguage,
-    setSignLanguage,
     accessibility,
     updateAccessibility,
     speech,
@@ -206,28 +204,6 @@ export const AppLayout: React.FC = () => {
             </LayoutGroup>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <div
-                role="group"
-                aria-label="Sign language mode"
-                className="inline-flex rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-[11px] font-semibold"
-              >
-                {(['isl', 'asl'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setSignLanguage(mode)}
-                    aria-pressed={signLanguage === mode}
-                    className={`px-1.5 py-1 rounded-md uppercase transition-all ${
-                      signLanguage === mode
-                        ? 'bg-gradient-to-r from-[#B88932] to-[#EAD9A6] text-[#101010] font-bold shadow-sm'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
-
               <button
                 type="button"
                 onClick={toggleThemeMode}

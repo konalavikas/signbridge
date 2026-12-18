@@ -1,5 +1,5 @@
 import type { SentenceConstructionResult, SupportedLanguage } from '../types/sign';
-import { ASL_DICTIONARY } from '../data/aslDictionary';
+import { ISL_DICTIONARY } from '../data/islDictionary';
 
 interface PhraseRule {
   pattern: string[];
@@ -17,7 +17,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నాకు కొంచెం నీళ్ళు కావాలి.',
     hi: 'मुझे थोड़ा पानी चाहिए।',
     alternatives: ['Could I please have some water?', 'I need water.'],
-    name: 'ASL Topic-Comment: I + WATER + WANT',
+    name: 'ISL Topic-Comment / SOV: I + WATER + WANT',
   },
   {
     pattern: ['WATER', 'I', 'WANT'],
@@ -25,7 +25,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నాకు కొంచెం నీళ్ళు కావాలి.',
     hi: 'मुझे थोड़ा पानी चाहिए।',
     alternatives: ['Water, I want some.', 'Could I have water?'],
-    name: 'ASL Topic-Comment: WATER (Topic) + I + WANT',
+    name: 'ISL Topic-Comment: WATER (Topic) + I + WANT',
   },
   {
     pattern: ['WATER', 'WANT'],
@@ -33,7 +33,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నాకు నీళ్ళు కావాలి.',
     hi: 'मुझे पानी चाहिए।',
     alternatives: ['Please give me water.', 'May I have water?'],
-    name: 'ASL Pro-Drop: Object + WANT',
+    name: 'ISL Pro-Drop: Object + WANT',
   },
   {
     pattern: ['I', 'FOOD', 'WANT'],
@@ -41,7 +41,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నాకు భోజనం కావాలి.',
     hi: 'मुझे खाना चाहिए।',
     alternatives: ['I would like to eat.', 'I need food.'],
-    name: 'ASL Topic-Comment: I + FOOD + WANT',
+    name: 'ISL Topic-Comment / SOV: I + FOOD + WANT',
   },
   {
     pattern: ['I', 'HELP', 'NEED'],
@@ -49,7 +49,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నాకు సహాయం కావాలి.',
     hi: 'मुझे मदद चाहिए।',
     alternatives: ['Please help me.', 'Could you assist me?'],
-    name: 'ASL Topic-Comment: I + HELP + NEED',
+    name: 'ISL Topic-Comment / SOV: I + HELP + NEED',
   },
   {
     pattern: ['HELP', 'PLEASE'],
@@ -65,7 +65,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నాకు డాక్టర్ అవసరం ఉంది.',
     hi: 'मुझे डॉक्टर की ज़रूरत है।',
     alternatives: ['Please call a doctor.', 'I need medical attention.'],
-    name: 'ASL Topic-Comment: I + DOCTOR + NEED',
+    name: 'ISL Topic-Comment / SOV: I + DOCTOR + NEED',
   },
   {
     pattern: ['I', 'PAIN'],
@@ -73,7 +73,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నాకు నొప్పిగా ఉంది.',
     hi: 'मुझे दर्द हो रहा है।',
     alternatives: ['It hurts.', 'I need medical help for pain.'],
-    name: 'ASL State Expression: I + PAIN',
+    name: 'ISL State Expression: I + PAIN',
   },
   {
     pattern: ['BATHROOM', 'WHERE'],
@@ -81,7 +81,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'బాత్రూమ్ ఎక్కడ ఉంది?',
     hi: 'शौचालय कहाँ है?',
     alternatives: ['Could you direct me to the restroom?', 'Where is the washroom?'],
-    name: 'ASL WH-Final: BATHROOM + WHERE',
+    name: 'ISL WH-Final: BATHROOM + WHERE',
   },
   {
     pattern: ['HELLO', 'NAME', 'WHAT'],
@@ -89,7 +89,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నమస్కారం, మీ పేరు ఏమిటి?',
     hi: 'नमस्ते, आपका नाम क्या है?',
     alternatives: ['Hi! May I know your name?'],
-    name: 'ASL Greeting + WH-Final',
+    name: 'ISL Greeting + WH-Final',
   },
   {
     pattern: ['YOU', 'NAME', 'WHAT'],
@@ -97,7 +97,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'మీ పేరు ఏమిటి?',
     hi: 'आपका नाम क्या है?',
     alternatives: ['May I ask your name?'],
-    name: 'ASL WH-Final: YOU + NAME + WHAT',
+    name: 'ISL WH-Final: YOU + NAME + WHAT',
   },
   {
     pattern: ['HELLO', 'I', 'HELP', 'NEED'],
@@ -105,7 +105,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నమస్కారం, నాకు సహాయం కావాలి.',
     hi: 'नमस्ते, मुझे मदद चाहिए।',
     alternatives: ['Hello, could you please help me?'],
-    name: 'ASL Greeting + Request',
+    name: 'ISL Greeting + Request',
   },
   {
     pattern: ['BUS', 'STOP', 'WHERE'],
@@ -113,7 +113,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'బస్ స్టాప్ ఎక్కడ ఉంది?',
     hi: 'बस स्टॉप कहाँ है?',
     alternatives: ['Could you show me the bus stop?'],
-    name: 'ASL WH-Final: BUS + STOP + WHERE',
+    name: 'ISL WH-Final: BUS + STOP + WHERE',
   },
   {
     pattern: ['THANK_YOU'],
@@ -121,7 +121,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'ధన్యవాదాలు.',
     hi: 'धन्यवाद।',
     alternatives: ['Thank you very much.', 'Thanks!'],
-    name: 'Single-sign ASL expression',
+    name: 'Single-sign ISL expression',
   },
   {
     pattern: ['I', 'KNOW'],
@@ -129,7 +129,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నాకు తెలుసు.',
     hi: 'मुझे पता है।',
     alternatives: ['Yes, I know.', 'I understand.'],
-    name: 'ASL Cognitive: I + KNOW',
+    name: 'ISL Cognitive: I + KNOW',
   },
   {
     pattern: ['KNOW'],
@@ -137,7 +137,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నాకు తెలుసు.',
     hi: 'मुझे पता है।',
     alternatives: ['I know about that.'],
-    name: 'ASL Pro-Drop: KNOW',
+    name: 'ISL Pro-Drop: KNOW',
   },
   {
     pattern: ['I', 'NO', 'KNOW'],
@@ -145,7 +145,7 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     te: 'నాకు తెలియదు.',
     hi: 'मुझे नहीं पता।',
     alternatives: ['I am not sure.'],
-    name: 'ASL Negation: I + NO + KNOW',
+    name: 'ISL Negation: I + NO + KNOW',
   },
   {
     pattern: ['YOU', 'HOW'],
@@ -233,7 +233,7 @@ function lookupTokenMeaning(gloss: string, lang: SupportedLanguage): string {
   if (/^[A-Z]$/.test(gloss)) {
     return gloss === 'I' ? 'I' : gloss.toLowerCase();
   }
-  const entry = ASL_DICTIONARY.find((item) => item.gloss === gloss);
+  const entry = ISL_DICTIONARY.find((item) => item.gloss === gloss);
   if (!entry) return gloss.toLowerCase().replace(/_/g, ' ');
   const raw = entry.meanings[lang];
   if (lang !== 'en') return raw;
@@ -274,7 +274,7 @@ export function buildSentenceFromTokens(rawTokens: string[]): SentenceConstructi
       suggestedSentence: '',
       alternatives: [],
       translations: { en: '', te: '', hi: '' },
-      ruleApplied: 'No ASL signs recognized yet',
+      ruleApplied: 'No ISL signs recognized yet',
       usedLlmRefinement: false,
     };
   }
@@ -300,7 +300,7 @@ export function buildSentenceFromTokens(rawTokens: string[]): SentenceConstructi
     };
   }
 
-  // Heuristic ASL Topic-Comment / WH-final -> English SVO
+  // Heuristic ISL Topic-Comment / SOV / WH-final -> English SVO
   const collapsedTokens = collapseFingerspelledRuns(tokens);
   const isFingerspelled = collapsedTokens.length !== tokens.length;
   const enWords = [...collapsedTokens];
@@ -311,14 +311,14 @@ export function buildSentenceFromTokens(rawTokens: string[]): SentenceConstructi
 
   let suggestedEn = '';
   let ruleApplied = isFingerspelled
-    ? 'One-handed ASL A–Z fingerspelling composition'
-    : 'ASL gloss-to-English composition';
+    ? 'ISL A–Z fingerspelling composition'
+    : 'ISL gloss-to-English composition';
 
   if (hasSubjectI && enWords.length === 3 && isVerbLast) {
     const obj = lookupTokenMeaning(enWords[1], 'en').toLowerCase();
     const verb = lookupTokenMeaning(enWords[2], 'en').toLowerCase();
     suggestedEn = `I ${verb} ${obj}.`;
-    ruleApplied = 'Heuristic ASL Topic-Comment → English SVO';
+    ruleApplied = 'Heuristic ISL Topic-Comment → English SVO';
   } else if (enWords.length >= 2 && isWhLast) {
     const whRaw = lookupTokenMeaning(lastToken, 'en');
     const wh = whRaw.charAt(0).toUpperCase() + whRaw.slice(1);
@@ -327,7 +327,7 @@ export function buildSentenceFromTokens(rawTokens: string[]): SentenceConstructi
       .map((t) => lookupTokenMeaning(t, 'en'))
       .join(' ');
     suggestedEn = `${wh} is ${rest}?`;
-    ruleApplied = 'Heuristic ASL WH-Final → Question';
+    ruleApplied = 'Heuristic ISL WH-Final → Question';
   } else {
     const mapped = enWords.map((t) => lookupTokenMeaning(t, 'en'));
     const joined = mapped.join(' ');

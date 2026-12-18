@@ -18,7 +18,7 @@ import {
   refineSentenceWithBackend,
   translateWithBackend,
 } from '../services/sentenceBuilder';
-import { ASL_DICTIONARY } from '../data/aslDictionary';
+import { ISL_DICTIONARY } from '../data/islDictionary';
 import { getIslDriveFoldersForText, ISL_CURRICULUM_TOPICS } from '../data/islDriveLibrary';
 import type { FrameLandmarks } from '../types/sign';
 import { useT } from '../i18n/translations';
@@ -51,14 +51,12 @@ export const LiveTranslatorPage: React.FC = () => {
       : 'idle';
 
   const {
-    signLanguage,
-    setSignLanguage,
     recognition: recSettings,
     speech,
     isOnline,
     updateRecognition,
   } = useSettingsStore();
-  const [recognitionMode, setRecognitionMode] = useState<'words' | 'asl-alphabets' | 'asl-numbers'>('words');
+  const [recognitionMode, setRecognitionMode] = useState<'words' | 'isl-alphabets' | 'isl-numbers'>('words');
   const [autoSpeakSigns, setAutoSpeakSigns] = useState(false);
   const [autoSentenceOnPause, setAutoSentenceOnPause] = useState(true);
   const [voiceBanner, setVoiceBanner] = useState<string | null>(null);
@@ -70,14 +68,14 @@ export const LiveTranslatorPage: React.FC = () => {
   const isFinalizingRef = useRef(false);
 
   useEffect(() => {
-    recognitionPipeline.init(signLanguage);
+    recognitionPipeline.init('isl');
     indexedDbService
       .getAllCalibrationSamples()
       .then((samples) => {
         recognitionPipeline.updateCalibratedSamples(samples);
       })
       .catch(() => {});
-  }, [signLanguage]);
+  }, []);
 
   useEffect(() => {
     if (tokens.length === 0) {
@@ -165,7 +163,7 @@ export const LiveTranslatorPage: React.FC = () => {
         unknownThreshold: recSettings.unknownThreshold,
         duplicateCooldownMs: recSettings.duplicateCooldownMs,
         mode: recognitionMode,
-        signLanguage,
+        signLanguage: 'isl',
       });
       setRecognition(result);
 
@@ -199,7 +197,7 @@ export const LiveTranslatorPage: React.FC = () => {
         addToken(result.acceptedGloss);
 
         if (autoSpeakSigns) {
-          const entry = ASL_DICTIONARY.find((s) => s.gloss === result.acceptedGloss);
+          const entry = ISL_DICTIONARY.find((s) => s.gloss === result.acceptedGloss);
           const englishFallback = entry
             ? entry.meanings.en
             : result.acceptedGloss.toLowerCase().replace(/_/g, ' ');
@@ -232,7 +230,6 @@ export const LiveTranslatorPage: React.FC = () => {
       recognitionMode,
       setLightingScore,
       setRecognition,
-      signLanguage,
       speech.language,
       speech.selectedVoiceURI,
       speech.speechRate,
@@ -258,7 +255,7 @@ export const LiveTranslatorPage: React.FC = () => {
         fps: 30,
         modelAvailable: false,
         modelMode: 'demo-simulation',
-        message: 'DEMO SIMULATION: Simulated ASL sequence I + WATER + WANT.',
+        message: 'DEMO SIMULATION: Simulated ISL sequence I + WATER + WANT.',
       });
     } else {
       setRecognition({
@@ -289,35 +286,11 @@ export const LiveTranslatorPage: React.FC = () => {
             {t.translator.title}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            {signLanguage === 'isl'
-              ? t.translator.subtitleIsl
-              : t.translator.subtitleAsl}
+            {t.translator.subtitle}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Translator sign language mode"
-            className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-xs font-semibold"
-          >
-            {(['isl', 'asl'] as const).map((langMode) => (
-              <button
-                key={langMode}
-                type="button"
-                onClick={() => setSignLanguage(langMode)}
-                aria-pressed={signLanguage === langMode}
-                className={`px-3 py-1.5 rounded-lg uppercase transition-all ${
-                  signLanguage === langMode
-                    ? 'btn-gold-primary'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {langMode}
-              </button>
-            ))}
-          </div>
-
           <div className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-xs">
             <button
               type="button"
@@ -336,30 +309,30 @@ export const LiveTranslatorPage: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                setRecognitionMode('asl-alphabets');
+                setRecognitionMode('isl-alphabets');
                 recognitionPipeline.reset();
               }}
               className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
-                recognitionMode === 'asl-alphabets'
+                recognitionMode === 'isl-alphabets'
                   ? 'btn-gold-primary'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {signLanguage === 'isl' ? 'A–Z Fingerspelling' : 'ASL A–Z'}
+              ISL A–Z Fingerspelling
             </button>
             <button
               type="button"
               onClick={() => {
-                setRecognitionMode('asl-numbers');
+                setRecognitionMode('isl-numbers');
                 recognitionPipeline.reset();
               }}
               className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
-                recognitionMode === 'asl-numbers'
+                recognitionMode === 'isl-numbers'
                   ? 'btn-gold-primary'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              Numbers (1–10)
+              Numbers (0–10)
             </button>
           </div>
 
@@ -422,8 +395,7 @@ export const LiveTranslatorPage: React.FC = () => {
         </div>
       </div>
 
-      {signLanguage === 'isl' && (
-        <div className="glass-card rounded-2xl p-4 space-y-3">
+      <div className="glass-card rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
@@ -481,7 +453,6 @@ export const LiveTranslatorPage: React.FC = () => {
                 ))}
           </div>
         </div>
-      )}
 
       {recSettings.enableDemoMode && (
         <div className="p-4 rounded-2xl border border-amber-500/40 bg-amber-950/25 flex flex-wrap items-center justify-between gap-3">
@@ -521,26 +492,18 @@ export const LiveTranslatorPage: React.FC = () => {
         </div>
       )}
 
-      {recognitionMode === 'asl-alphabets' && (
+      {recognitionMode === 'isl-alphabets' && (
         <div className="px-4 py-2.5 rounded-xl bg-sky-950/35 border border-sky-500/35 text-xs text-sky-200 flex flex-wrap items-center justify-between gap-2">
           <span>
-            {signLanguage === 'isl' ? (
-              <>
-                <strong>ISL Alphabets Mode Active:</strong> Recognizes two-handed &amp; one-handed Indian Sign Language (ISLRTC A–Z) letters via MediaPipe.
-              </>
-            ) : (
-              <>
-                <strong>ASL Alphabets Mode Active:</strong> Official one-handed American Sign Language (ASL A–Z fingerspelling, including dynamic J &amp; Z).
-              </>
-            )}
+            <strong>ISL Alphabets Mode Active:</strong> Recognizes two-handed &amp; one-handed Indian Sign Language (ISLRTC A–Z) letters via MediaPipe.
           </span>
         </div>
       )}
 
-      {recognitionMode === 'asl-numbers' && (
+      {recognitionMode === 'isl-numbers' && (
         <div className="px-4 py-2.5 rounded-xl bg-emerald-950/35 border border-emerald-500/35 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
           <span>
-            <strong>ASL Numbers Mode Active:</strong> Recognizes numbers 1–10 (and 0) aligned with the ASL Alphabet &amp; Numbers reference chart.
+            <strong>ISL Numbers Mode Active:</strong> Recognizes numbers 0–10 aligned with Indian Sign Language number gestures.
           </span>
         </div>
       )}

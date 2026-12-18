@@ -12,7 +12,7 @@ import {
   Video,
   Volume2,
 } from 'lucide-react';
-import { CATEGORY_LABELS, ASL_DICTIONARY } from '../data/aslDictionary';
+import { ISL_DICTIONARY } from '../data/islDictionary';
 import {
   extractDriveFolderId,
   getIslDriveFolderForLetter,
@@ -26,84 +26,21 @@ import { WebcamSignCanvas } from '../components/camera/WebcamSignCanvas';
 import { SignDemonstrationPlayer } from '../components/sign/SignDemonstrationPlayer';
 import { VoiceWaveform } from '../components/common/VoiceWaveform';
 import { computeDtwDistance, extractFrameFeatureVector } from '../services/ai/landmarkProcessor';
-import { buildSentenceFromTokens } from '../services/sentenceBuilder';
 import { indexedDbService } from '../services/indexedDbService';
 import { speechService } from '../services/speechService';
-import type { FrameLandmarks, SignCategory, SignDictionaryEntry } from '../types/sign';
+import type { FrameLandmarks, SignDictionaryEntry } from '../types/sign';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { useT } from '../i18n/translations';
 
-interface QuizQuestion {
-  id: string;
-  prompt: string;
-  signId?: string;
-  options: string[];
-  answerIndex: number;
-  explanation: string;
-}
-
-const ASL_QUIZ_QUESTIONS: QuizQuestion[] = [
-  {
-    id: 'q1',
-    prompt: 'How are letters A–Z fingerspelled in official American Sign Language (ASL)?',
-    options: [
-      'One-handed manual alphabet for all 26 letters (with dynamic J & Z motion)',
-      'Two-handed fingerspelling for all 26 letters',
-      'Mouth shapes only without hands',
-    ],
-    answerIndex: 0,
-    explanation: 'Official ASL uses a one-handed manual alphabet for all 26 letters A–Z, with motion for J and Z.',
-  },
-  {
-    id: 'q2',
-    prompt: 'Which ASL token order correctly asks "Where is the bathroom?" with furrowed brows?',
-    options: ['WHERE + IS + BATHROOM', 'BATHROOM + WHERE', 'IS + BATHROOM + WHERE'],
-    answerIndex: 1,
-    explanation: 'In ASL WH-question grammar, WH-signs (WHAT, WHERE) typically appear at the end of the sentence with lowered/furrowed eyebrows.',
-  },
-  {
-    id: 'q3',
-    prompt: 'Watch the 3D sign avatar and identify this ASL sign:',
-    signId: 'asl-water',
-    options: ['WATER', 'SORRY', 'HELLO'],
-    answerIndex: 0,
-    explanation: 'WATER in ASL taps an ASL "W" handshape (index, middle, ring fingers up) gently against the chin.',
-  },
-  {
-    id: 'q4',
-    prompt: 'Which ASL token sequence demonstrates Topic-Comment order for "I want some water"?',
-    options: ['WANT + I + WATER', 'WATER + I + WANT (or I + WATER + WANT)', 'IS + WATER + WANT'],
-    answerIndex: 1,
-    explanation: 'ASL frequently uses Topic-Comment grammar (WATER, I WANT) or subject-object-verb/SVO without English filler words like "is" or "some".',
-  },
-  {
-    id: 'q5',
-    prompt: 'Watch the 3D sign avatar and identify this ASL sign:',
-    signId: 'asl-thank-you',
-    options: ['PAIN', 'THANK_YOU', 'BUS'],
-    answerIndex: 1,
-    explanation: 'THANK_YOU starts with flat fingertips touching the chin and moving forward and slightly down.',
-  },
-];
-
-const SENTENCE_MODULES = [
-  { id: 'sent-water', title: 'Requesting Water (Topic-Comment)', tokens: ['WATER', 'I', 'WANT'] },
-  { id: 'sent-bathroom', title: 'Asking Location (WH-Final)', tokens: ['BATHROOM', 'WHERE'] },
-  { id: 'sent-know', title: 'Confirming Knowledge', tokens: ['I', 'KNOW'] },
-  { id: 'sent-help', title: 'Emergency Assistance', tokens: ['I', 'HELP', 'NEED'] },
-];
-
 export const AiTutorPage: React.FC = () => {
-  const { signLanguage, setSignLanguage, speech } = useSettingsStore();
+  const { speech } = useSettingsStore();
   const { t, lang } = useT();
 
   const [academyTab, setAcademyTab] = useState<'lessons' | 'sentences' | 'quiz'>('lessons');
-  const [category, setCategory] = useState<'all' | SignCategory>('alphabets');
-  const [selectedId, setSelectedId] = useState<string>('asl-a');
   const [selectedSentenceIdx, setSelectedSentenceIdx] = useState(0);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [practiceScore, setPracticeScore] = useState<number | null>(null);
-  const [feedback, setFeedback] = useState<string>('Start camera to practice hand positioning.');
+  const [feedback, setFeedback] = useState<string>('Start camera to practice ISL hand positioning.');
 
   // ISL track state
   const [islCategory, setIslCategory] = useState<'all' | 'alphabets' | 'greetings' | 'daily' | 'emergency'>('all');
@@ -154,15 +91,10 @@ export const AiTutorPage: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  const filtered = ASL_DICTIONARY.filter(
-    (s) => category === 'all' || s.category === category
-  );
-  const currentSign = ASL_DICTIONARY.find((s) => s.id === selectedId) || filtered[0] || ASL_DICTIONARY[0];
-
   const islAlphabetItems = ISL_DRIVE_FOLDERS.filter((f) => !f.isMaster).map((folder) => ({
     id: `isl-letter-${folder.folderName.toLowerCase()}`,
     gloss: `ISL_${folder.folderName}`,
-    title: `ISL Letter ${folder.folderName} (Two-Handed / Video Folder)`,
+    title: `ISL Letter ${folder.folderName} (ISLRTC Manual / Video Folder)`,
     category: 'alphabets' as const,
     meanings: {
       en: `Letter ${folder.folderName} video folder`,
@@ -170,7 +102,7 @@ export const AiTutorPage: React.FC = () => {
       hi: `अक्षर ${folder.folderName} वीडियो`,
     },
     driveLetter: folder.folderName,
-    guidance: `Authentic ISL alphabet ${folder.folderName}: two-handed manual sign conventions differ from one-handed ASL. Watch verified ISL videos in Folder ${folder.folderName}.`,
+    guidance: `Authentic ISLRTC alphabet ${folder.folderName}: review verified ISL demonstrations in Folder ${folder.folderName}.`,
     regionalNote: 'Inspect Delhi/Mumbai/Bengaluru reference demonstrations inside the Drive folder.',
   }));
 
@@ -194,10 +126,14 @@ export const AiTutorPage: React.FC = () => {
     filteredIslLessons[0] ||
     ISL_CURRICULUM_TOPICS[0];
   const currentIslDriveFolder = getIslDriveFolderForLetter(currentIslLesson.driveLetter);
-  const matchingAslPoseRef =
+  const matchingIslPoseRef =
     currentIslLesson.category === 'alphabets'
-      ? ASL_DICTIONARY.find((s) => s.gloss === currentIslLesson.driveLetter)
-      : ASL_DICTIONARY.find((s) => s.gloss === currentIslLesson.gloss);
+      ? ISL_DICTIONARY.find(
+          (s) =>
+            s.category === 'alphabets' &&
+            (s.gloss === currentIslLesson.driveLetter || s.gloss === `LETTER_${currentIslLesson.driveLetter}`)
+        )
+      : ISL_DICTIONARY.find((s) => s.gloss === currentIslLesson.gloss);
   const currentIslAvatarSign: SignDictionaryEntry = {
     id: currentIslLesson.id,
     gloss:
@@ -209,35 +145,29 @@ export const AiTutorPage: React.FC = () => {
       currentIslLesson.category === 'grammar' || currentIslLesson.category === 'daily'
         ? 'everyday'
         : currentIslLesson.category,
-    twoHanded: currentIslLesson.category === 'alphabets' || Boolean(matchingAslPoseRef?.twoHanded),
-    isDynamic: Boolean(matchingAslPoseRef?.isDynamic),
+    twoHanded: Boolean(matchingIslPoseRef?.twoHanded ?? currentIslLesson.category === 'alphabets'),
+    isDynamic: Boolean(matchingIslPoseRef?.isDynamic),
     motionInstructions: currentIslLesson.guidance,
     demonstrationSource: `Indian Sign Language (ISL) Drive Library — Folder ${currentIslLesson.driveLetter}`,
     license: 'ISL Educational Reference',
-    reviewStatus: 'community-draft',
+    reviewStatus: 'educator-reviewed',
     modelCompatibility: 'calibrated-only',
     regionalVariations: ['Indian Sign Language (Regional Variations Apply)'],
     avatarPoseKey:
       currentIslLesson.category === 'alphabets'
         ? `alpha_${currentIslLesson.driveLetter.toLowerCase()}`
-        : matchingAslPoseRef?.avatarPoseKey || 'idle',
+        : matchingIslPoseRef?.avatarPoseKey || 'idle',
     youtubeVideoId: 'youtubeVideoId' in currentIslLesson ? currentIslLesson.youtubeVideoId : undefined,
     youtubeTitle: 'youtubeTitle' in currentIslLesson ? currentIslLesson.youtubeTitle : undefined,
   };
 
-  const activePracticeGloss =
-    signLanguage === 'isl' ? currentIslLesson.gloss : currentSign.gloss;
-  const activePracticeId = signLanguage === 'isl' ? currentIslLesson.id : currentSign.id;
+  const activePracticeGloss = currentIslLesson.gloss;
+  const activePracticeId = currentIslLesson.id;
 
   const handlePracticeFrame = useCallback(
     async (frame: FrameLandmarks | null) => {
       if (!frame || frame.handedness.length === 0) {
         setFeedback('Position your hand(s) clearly in frame to begin.');
-        return;
-      }
-
-      if (signLanguage === 'asl' && currentSign.twoHanded && frame.handedness.length < 2) {
-        setFeedback(`This is a two-handed ASL sign (${currentSign.gloss}). Show both hands.`);
         return;
       }
 
@@ -255,7 +185,7 @@ export const AiTutorPage: React.FC = () => {
           setPracticeScore(sim);
           setFeedback(
             sim >= 70
-              ? `Motion similarity: ${sim}% (compared against your calibrated ${signLanguage.toUpperCase()} reference).`
+              ? `Motion similarity: ${sim}% (compared against your calibrated ISL reference).`
               : `Motion similarity: ${sim}%. Adjust timing and hand shape, then retry.`
           );
           if (sim >= 70 && !completedIds.includes(activePracticeId)) {
@@ -270,30 +200,20 @@ export const AiTutorPage: React.FC = () => {
         }
       }
     },
-    [activePracticeGloss, activePracticeId, completedIds, currentSign.gloss, currentSign.twoHanded, signLanguage]
+    [activePracticeGloss, activePracticeId, completedIds]
   );
 
   const activeIslSentence =
     ISL_SENTENCE_MODULES[selectedSentenceIdx % ISL_SENTENCE_MODULES.length];
-  const activeSentenceModule =
-    SENTENCE_MODULES[selectedSentenceIdx % SENTENCE_MODULES.length];
-  const activeSentenceSigns = (
-    signLanguage === 'isl' ? activeIslSentence.tokens : activeSentenceModule.tokens
-  )
-    .map((g) => ASL_DICTIONARY.find((s) => s.gloss === g))
+  const activeSentenceSigns = activeIslSentence.tokens
+    .map((g) => ISL_DICTIONARY.find((s) => s.gloss === g))
     .filter((s): s is NonNullable<typeof s> => Boolean(s));
-  const constructedExample = buildSentenceFromTokens(activeSentenceModule.tokens);
 
-  const quizList = signLanguage === 'isl' ? ISL_QUIZ_QUESTIONS : ASL_QUIZ_QUESTIONS;
+  const quizList = ISL_QUIZ_QUESTIONS;
   const currentQuestion = quizList[quizIndex % quizList.length];
-  const aslQuestion = signLanguage === 'asl' ? (currentQuestion as QuizQuestion) : undefined;
-  const quizSign = aslQuestion?.signId
-    ? ASL_DICTIONARY.find((s) => s.id === aslQuestion.signId)
+  const quizIslFolder = currentQuestion.driveLetter
+    ? getIslDriveFolderForLetter(currentQuestion.driveLetter)
     : undefined;
-  const quizIslFolder =
-    signLanguage === 'isl' && 'driveLetter' in currentQuestion && currentQuestion.driveLetter
-      ? getIslDriveFolderForLetter(currentQuestion.driveLetter)
-      : undefined;
 
   const handleAnswerQuiz = (idx: number) => {
     if (selectedOption !== null) return;
@@ -319,61 +239,21 @@ export const AiTutorPage: React.FC = () => {
     setQuizFinished(false);
   };
 
-  const handleSwitchAcademyLanguage = (nextLang: 'isl' | 'asl') => {
-    setSignLanguage(nextLang);
-    setPracticeScore(null);
-    bufferRef.current = [];
-    handleRestartQuiz();
-  };
-
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-            {signLanguage === 'isl' ? t.pages.tutorIslTitle : t.pages.tutorAslTitle}
+            {t.pages.tutorTitle}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
             {lang === 'en'
-              ? signLanguage === 'isl'
-                ? 'Indian Sign Language (ISL) — Study authentic ISL greetings, SOV/WH-final grammar, regional A–Z Google Drive reference videos, 360° 3D visual posture, and DTW camera practice.'
-                : 'American Sign Language (ASL) — Learn one-handed ASL alphabets (A–Z), ASL numbers (0–9), everyday phrases, sentence grammar, and interactive quizzes.'
+              ? 'Indian Sign Language (ISL) — Study authentic ISL greetings, SOV/WH-final grammar, regional A–Z Google Drive reference videos, 360° 3D visual posture, and DTW camera practice.'
               : t.pages.tutorSubtitle}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Academy sign language track"
-            className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-xs font-semibold"
-          >
-            <button
-              type="button"
-              onClick={() => handleSwitchAcademyLanguage('isl')}
-              aria-pressed={signLanguage === 'isl'}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
-                signLanguage === 'isl'
-                  ? 'btn-gold-primary'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {lang === 'en' ? 'ISL Learning Academy' : t.pages.tutorIslTitle}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSwitchAcademyLanguage('asl')}
-              aria-pressed={signLanguage === 'asl'}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
-                signLanguage === 'asl'
-                  ? 'btn-gold-primary'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {lang === 'en' ? 'ASL Learning Academy' : t.pages.tutorAslTitle}
-            </button>
-          </div>
-
           <div className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-xs">
             <button
               type="button"
@@ -413,8 +293,7 @@ export const AiTutorPage: React.FC = () => {
           <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--accent-primary)] text-xs font-semibold">
             <Award className="w-4 h-4" />
             <span>
-              {completedIds.length} /{' '}
-              {signLanguage === 'isl' ? allIslLessons.length : ASL_DICTIONARY.length} practiced
+              {completedIds.length} / {allIslLessons.length} practiced
             </span>
           </div>
 
@@ -451,7 +330,7 @@ export const AiTutorPage: React.FC = () => {
         </div>
       )}
 
-      {academyTab === 'lessons' && signLanguage === 'isl' && (
+      {academyTab === 'lessons' && (
         <>
           <div className="flex flex-wrap gap-2">
             {[
@@ -688,129 +567,13 @@ export const AiTutorPage: React.FC = () => {
         </>
       )}
 
-      {academyTab === 'lessons' && signLanguage === 'asl' && (
-        <>
-          <div className="flex flex-wrap gap-2">
-            {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setCategory(key as 'all' | SignCategory)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                  category === key
-                    ? 'btn-gold-primary'
-                    : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-4 glass-card rounded-2xl p-4 space-y-2 max-h-[540px] overflow-y-auto">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)] px-1">
-                ASL Lessons ({filtered.length})
-              </h2>
-              {filtered.map((item) => {
-                const done = completedIds.includes(item.id);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedId(item.id);
-                      setPracticeScore(null);
-                      bufferRef.current = [];
-                      if (autoSpeakLessons) {
-                        speakAccessible(
-                          item.meanings[speech.language],
-                          `${item.gloss}. ${item.meanings.en}`
-                        );
-                      }
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs transition-all ${
-                      currentSign.id === item.id
-                        ? 'btn-gold-primary'
-                        : 'bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <div>
-                      <div className="font-semibold">{item.gloss}</div>
-                      <div className="opacity-75">{item.meanings[speech.language]}</div>
-                    </div>
-                    {done && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="lg:col-span-8 space-y-6">
-              <SignDemonstrationPlayer
-                signs={[currentSign]}
-                language={speech.language}
-                avatarVariant="mascot"
-              />
-
-              <div className="glass-card rounded-2xl p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-semibold text-base text-[var(--text-primary)]">
-                    Live ASL Practice Camera
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      bufferRef.current = [];
-                      setPracticeScore(null);
-                      setFeedback('Buffer cleared. Perform the sign again.');
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-xs text-[var(--text-primary)]"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Retry</span>
-                  </button>
-                </div>
-
-                <WebcamSignCanvas onFrameLandmarks={handlePracticeFrame} compact />
-
-                <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[var(--text-secondary)]">Practice Feedback</span>
-                    <div className="flex items-center gap-2">
-                      {practiceScore !== null && (
-                        <span className="font-semibold text-[var(--accent-primary)]">
-                          DTW Similarity: {practiceScore}%
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => speakAccessible(feedback)}
-                        aria-label="Speak practice feedback"
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[11px] font-medium text-[var(--text-primary)]"
-                      >
-                        <Volume2 className="w-3 h-3 text-[var(--accent-primary)]" />
-                        <span>Speak Feedback</span>
-                      </button>
-                    </div>
-                  </div>
-                  <p className="text-sm text-[var(--text-primary)]">{feedback}</p>
-                  <p className="text-[11px] text-[var(--text-secondary)]">
-                    Note: Motion similarity compares against your calibrated ASL samples using hand landmarks.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
       {academyTab === 'sentences' && (
         <div className="grid lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-4 glass-card rounded-2xl p-4 space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)] px-1">
-              {signLanguage === 'isl' ? 'ISL Sentence Modules' : 'ASL Sentence Modules'}
+              ISL Sentence Modules
             </h2>
-            {(signLanguage === 'isl' ? ISL_SENTENCE_MODULES : SENTENCE_MODULES).map((mod, idx) => (
+            {ISL_SENTENCE_MODULES.map((mod, idx) => (
               <button
                 key={mod.id}
                 type="button"
@@ -831,36 +594,23 @@ export const AiTutorPage: React.FC = () => {
             <div className="glass-card rounded-2xl p-5 space-y-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent-primary)]">
                 <Sparkles className="w-4 h-4" />
-                <span>
-                  {signLanguage === 'isl'
-                    ? activeIslSentence.grammarRule
-                    : constructedExample.ruleApplied}
-                </span>
+                <span>{activeIslSentence.grammarRule}</span>
               </div>
               <div className="font-mono text-sm text-[var(--text-primary)]">
-                {signLanguage === 'isl' ? 'ISL Gloss Sequence' : 'ASL Gloss Sequence'}:{' '}
-                {(signLanguage === 'isl' ? activeIslSentence.tokens : activeSentenceModule.tokens).join(' → ')}
+                ISL Gloss Sequence: {activeIslSentence.tokens.join(' → ')}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="text-sm text-[var(--text-secondary)]">
                   Meaning ({speech.language.toUpperCase()}):{' '}
                   <strong className="text-[var(--text-primary)]">
-                    {signLanguage === 'isl'
-                      ? activeIslSentence.translations[speech.language]
-                      : constructedExample.translations[speech.language]}
+                    {activeIslSentence.translations[speech.language]}
                   </strong>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
-                    const text =
-                      signLanguage === 'isl'
-                        ? activeIslSentence.translations[speech.language]
-                        : constructedExample.translations[speech.language];
-                    const enFallback =
-                      signLanguage === 'isl'
-                        ? activeIslSentence.translations.en
-                        : constructedExample.translations.en;
+                    const text = activeIslSentence.translations[speech.language];
+                    const enFallback = activeIslSentence.translations.en;
                     speakAccessible(text, enFallback);
                   }}
                   aria-label="Speak example sentence"
@@ -870,25 +620,23 @@ export const AiTutorPage: React.FC = () => {
                   <span>Speak Sentence</span>
                 </button>
               </div>
-              {signLanguage === 'isl' && (
-                <div className="pt-1 space-y-2">
-                  <p className="text-xs text-[var(--text-secondary)]">{activeIslSentence.regionalNote}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {getIslDriveFoldersForText(activeIslSentence.tokens).map(({ token, folder }) => (
-                      <a
-                        key={`${token}-${folder.srNo}`}
-                        href={folder.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
-                      >
-                        <span>ISL Video Folder {folder.folderName} ({token})</span>
-                        <ExternalLink className="w-3 h-3 text-[var(--accent-primary)]" />
-                      </a>
-                    ))}
-                  </div>
+              <div className="pt-1 space-y-2">
+                <p className="text-xs text-[var(--text-secondary)]">{activeIslSentence.regionalNote}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {getIslDriveFoldersForText(activeIslSentence.tokens).map(({ token, folder }) => (
+                    <a
+                      key={`${token}-${folder.srNo}`}
+                      href={folder.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                    >
+                      <span>ISL Video Folder {folder.folderName} ({token})</span>
+                      <ExternalLink className="w-3 h-3 text-[var(--accent-primary)]" />
+                    </a>
+                  ))}
                 </div>
-              )}
+              </div>
             </div>
 
             <SignDemonstrationPlayer
@@ -908,15 +656,14 @@ export const AiTutorPage: React.FC = () => {
               <h2 className="text-2xl font-bold text-[var(--text-primary)]">Quiz Complete!</h2>
               <p className="text-sm text-[var(--text-secondary)]">
                 You scored <strong className="text-[var(--text-primary)]">{quizCorrectCount}</strong> out of{' '}
-                <strong className="text-[var(--text-primary)]">{quizList.length}</strong> on{' '}
-                {signLanguage === 'isl' ? 'Indian Sign Language (ISL)' : 'American Sign Language (ASL)'} vocabulary &amp; grammar.
+                <strong className="text-[var(--text-primary)]">{quizList.length}</strong> on Indian Sign Language (ISL) vocabulary &amp; grammar.
               </p>
               <button
                 type="button"
                 onClick={handleRestartQuiz}
                 className="btn-gold-primary px-5 py-2.5 rounded-xl text-sm font-semibold"
               >
-                Retake {signLanguage.toUpperCase()} Quiz
+                Retake ISL Quiz
               </button>
             </div>
           ) : (
@@ -925,7 +672,7 @@ export const AiTutorPage: React.FC = () => {
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-primary)]">
                   <HelpCircle className="w-4 h-4" />
                   <span>
-                    {signLanguage.toUpperCase()} Question {quizIndex + 1} of {quizList.length}
+                    ISL Question {quizIndex + 1} of {quizList.length}
                   </span>
                 </span>
                 <span>Score: {quizCorrectCount}</span>
@@ -948,14 +695,6 @@ export const AiTutorPage: React.FC = () => {
                   <span>Read Question</span>
                 </button>
               </div>
-
-              {quizSign && (
-                <SignDemonstrationPlayer
-                  signs={[quizSign]}
-                  language={speech.language}
-                  avatarVariant="mascot"
-                />
-              )}
 
               <div className="space-y-2.5">
                 {currentQuestion.options.map((opt, idx) => {

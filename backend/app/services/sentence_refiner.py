@@ -56,8 +56,8 @@ async def refine_sentence_constrained(
         )
 
     prompt = (
-        "You are an American Sign Language (ASL) grammar assistant. "
-        "Given the recognized ASL gloss tokens and a draft English sentence, "
+        "You are an Indian Sign Language (ISL) grammar assistant. "
+        "Given the recognized ISL gloss tokens and a draft English sentence, "
         "return ONLY one natural, grammatically correct English sentence that preserves "
         "the exact meaning of the tokens without adding any new facts or assumptions.\n"
         f"Tokens: {', '.join(tokens)}\n"

@@ -1,6 +1,6 @@
 """
 Dataset collection & video-to-landmark extraction utility.
-Reads ISL/ASL videos organized as:
+Reads Indian Sign Language (ISL) videos organized as:
   ml/datasets/raw/<SIGN_GLOSS>/*.mp4
 Extracts MediaPipe 21-point two-hand landmarks using MediaPipe Tasks HandLandmarker,
 normalizes each frame into 126-D vectors matching frontend/src/services/ai/landmarkProcessor.ts,

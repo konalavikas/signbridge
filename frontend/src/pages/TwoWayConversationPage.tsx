@@ -8,7 +8,6 @@ import {
   LogOut,
   Mic,
   MicOff,
-  PlusCircle,
   Radio,
   Send,
   Smartphone,
@@ -37,16 +36,6 @@ import type { FrameLandmarks, SignDictionaryEntry } from '../types/sign';
 interface RoomMember {
   name: string;
   role: string;
-}
-
-const ROOM_CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-
-function generateLocalRoomCode(): string {
-  let code = 'SB-';
-  for (let i = 0; i < 6; i++) {
-    code += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
-  }
-  return code;
 }
 
 function normalizeRoomCodeInput(raw: string): string {
@@ -117,7 +106,6 @@ export const TwoWayConversationPage: React.FC = () => {
   const [wsError, setWsError] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const broadcastRef = useRef<BroadcastChannel | null>(null);
   const autoJoinedRef = useRef(false);
@@ -351,26 +339,6 @@ export const TwoWayConversationPage: React.FC = () => {
       );
     }
   }, [deviceRole, displayName, wsConnected]);
-
-  const handleCreateRoom = async () => {
-    setIsCreatingRoom(true);
-    let generated = '';
-    const effectiveApi = normalizeServerUrl(syncServerUrl);
-    if (effectiveApi || isLocalHostOrigin()) {
-      try {
-        const res = await fetch(`${effectiveApi}/api/rooms`, { method: 'POST' });
-        if (res.ok) {
-          const json = (await res.json()) as { room_code?: string };
-          if (json.room_code) generated = json.room_code;
-        }
-      } catch {
-        // Fallback cleanly to local generated code
-      }
-    }
-    const finalCode = normalizeRoomCodeInput(generated || generateLocalRoomCode());
-    setIsCreatingRoom(false);
-    await connectToRoom(finalCode);
-  };
 
   const toggleWebSocketRoom = useCallback(() => {
     if (wsConnected) {
@@ -681,20 +649,10 @@ export const TwoWayConversationPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Multi-User Live Room Lobby: Create Room Code or Join Existing Code */}
+      {/* Multi-User Live Room Lobby: Join with Room Code */}
       <section aria-label="Live Conversation Room Lobby" className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCreateRoom}
-              disabled={isCreatingRoom}
-              className="btn-gold-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>{isCreatingRoom ? 'Creating...' : 'Create Room & Generate Code'}</span>
-            </button>
-
             <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs">
               <UserPlus className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
               <input

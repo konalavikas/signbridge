@@ -562,7 +562,6 @@ describe('HeroCalibration and SectionTransition animations', () => {
     );
     expect(screen.getByText('Real-Time Two-Way Conversation')).toBeInTheDocument();
     expect(screen.getByText(/Hearing Person's Side \(Speech \/ Text → ISL\)/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Create Room & Generate Code/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Join Room/i })).toBeInTheDocument();
     expect(screen.getByLabelText('Live WebSocket room ID')).toBeInTheDocument();
   });

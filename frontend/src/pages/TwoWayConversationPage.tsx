@@ -1,21 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Check,
-  Copy,
   ExternalLink,
   FolderOpen,
-  LogOut,
   Mic,
   MicOff,
-  Radio,
   Send,
-  Smartphone,
   Trash2,
-  UserPlus,
-  Users,
   Volume2,
-  WifiOff,
 } from 'lucide-react';
 import { VoiceWaveform } from '../components/common/VoiceWaveform';
 import { WebcamSignCanvas } from '../components/camera/WebcamSignCanvas';
@@ -33,46 +24,7 @@ import { ASL_DICTIONARY } from '../data/aslDictionary';
 import { getIslDriveFoldersForText } from '../data/islDriveLibrary';
 import type { FrameLandmarks, SignDictionaryEntry } from '../types/sign';
 
-interface RoomMember {
-  name: string;
-  role: string;
-}
-
-function normalizeRoomCodeInput(raw: string): string {
-  return raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'SIGNBRIDGE-ROOM-1';
-}
-
-function normalizeServerUrl(raw: string): string {
-  return raw.trim().replace(/\/+$/, '');
-}
-
-function isLocalHostOrigin(): boolean {
-  if (typeof window === 'undefined') return true;
-  const host = window.location.hostname;
-  return (
-    host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host.startsWith('192.168.') ||
-    host.startsWith('10.') ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-  );
-}
-
-const SYNC_URL_STORAGE_KEY = 'signbridge_sync_server_url';
-
 export const TwoWayConversationPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
-  const initialRoomParam = searchParams.get('room');
-  const initialRoleParam = searchParams.get('role');
-  const initialApiParam = searchParams.get('api');
-  const resolvedInitialRole: 'both' | 'deaf' | 'hearing' =
-    initialRoleParam === 'deaf' || initialRoleParam === 'hearing' ? initialRoleParam : 'both';
-  const storedSyncUrl =
-    typeof window !== 'undefined' ? window.localStorage.getItem(SYNC_URL_STORAGE_KEY) || '' : '';
-  const defaultSyncUrl = normalizeServerUrl(
-    initialApiParam || storedSyncUrl || import.meta.env.VITE_API_BASE_URL || ''
-  );
-
   const { recognition, setRecognition, addToken, clearSentence, sentenceResult } =
     useTranslatorStore();
   const { messages, addMessage, clearMessages } = useConversationStore();
@@ -92,24 +44,6 @@ export const TwoWayConversationPage: React.FC = () => {
   const [activeReplaySigns, setActiveReplaySigns] = useState<SignDictionaryEntry[]>([]);
   const [activeUnsupported, setActiveUnsupported] = useState<string[]>([]);
   const [recognitionMode, setRecognitionMode] = useState<'words' | 'asl-alphabets' | 'asl-numbers'>('words');
-  const [roomId, setRoomId] = useState(
-    initialRoomParam ? normalizeRoomCodeInput(initialRoomParam) : 'SB-ROOM1'
-  );
-  const [syncServerUrl, setSyncServerUrl] = useState(defaultSyncUrl);
-  const [displayName, setDisplayName] = useState('');
-  const [deviceRole, setDeviceRole] = useState<'both' | 'deaf' | 'hearing'>(resolvedInitialRole);
-  const [wsConnected, setWsConnected] = useState(false);
-  const [syncMode, setSyncMode] = useState<'none' | 'cloud' | 'local-tabs'>('none');
-  const [wsParticipants, setWsParticipants] = useState<number>(0);
-  const [wsMembers, setWsMembers] = useState<RoomMember[]>([]);
-  const [wsStatusNote, setWsStatusNote] = useState<string | null>(null);
-  const [wsError, setWsError] = useState<string | null>(null);
-  const [linkCopied, setLinkCopied] = useState(false);
-  const [codeCopied, setCodeCopied] = useState(false);
-  const wsRef = useRef<WebSocket | null>(null);
-  const broadcastRef = useRef<BroadcastChannel | null>(null);
-  const autoJoinedRef = useRef(false);
-  const clientIdRef = useRef(`client-${Math.random().toString(36).slice(2, 10)}`);
 
   useEffect(() => {
     recognitionPipeline.init(signLanguage);
@@ -118,268 +52,6 @@ export const TwoWayConversationPage: React.FC = () => {
       .then((samples) => recognitionPipeline.updateCalibratedSamples(samples))
       .catch(() => {});
   }, [signLanguage]);
-
-  useEffect(() => {
-    if (initialApiParam && typeof window !== 'undefined') {
-      window.localStorage.setItem(SYNC_URL_STORAGE_KEY, normalizeServerUrl(initialApiParam));
-    }
-  }, [initialApiParam]);
-
-  useEffect(() => {
-    return () => {
-      wsRef.current?.close();
-      broadcastRef.current?.close();
-    };
-  }, []);
-
-  const handleIncomingSyncPayload = useCallback(
-    async (data: Record<string, unknown>) => {
-      if (data.type === 'room_status' && typeof data.participants === 'number') {
-        setWsParticipants(data.participants);
-        if (Array.isArray(data.members)) {
-          setWsMembers(data.members as RoomMember[]);
-        }
-        return;
-      }
-      if (data.clientId === clientIdRef.current) return;
-
-      if (data.type === 'tab_hello') {
-        setWsParticipants((p) => Math.max(2, p));
-        return;
-      }
-
-      if (data.sender === 'deaf_signer' && typeof data.originalText === 'string') {
-        const translated = (data.translatedText as Record<'en' | 'te' | 'hi', string>) || {
-          en: data.originalText,
-          te: data.originalText,
-          hi: data.originalText,
-        };
-        const spokenText = translated[speech.language] || data.originalText;
-        speechService.speak(spokenText, speech.language, {
-          rate: speech.speechRate,
-          volume: speech.volume,
-          voiceURI: speech.selectedVoiceURI,
-          fallbackEnglishText: data.originalText,
-        });
-        await addMessage({
-          sender: 'deaf_signer',
-          senderName: typeof data.senderName === 'string' ? data.senderName : undefined,
-          rawSigns: Array.isArray(data.rawSigns) ? (data.rawSigns as string[]) : [],
-          originalText: data.originalText,
-          translatedText: translated,
-          selectedLanguage: (data.selectedLanguage as 'en' | 'te' | 'hi') || speech.language,
-          confirmed: true,
-        });
-      } else if (data.sender === 'hearing_speaker' && typeof data.originalText === 'string') {
-        const reverse = translateTextToAsl(data.originalText);
-        setLastHearingReply(data.originalText);
-        setActiveReplaySigns(reverse.matchedSigns);
-        setActiveUnsupported(reverse.unsupportedTokens);
-        const translated = (data.translatedText as Record<'en' | 'te' | 'hi', string>) || {
-          en: data.originalText,
-          te: data.originalText,
-          hi: data.originalText,
-        };
-        await addMessage({
-          sender: 'hearing_speaker',
-          senderName: typeof data.senderName === 'string' ? data.senderName : undefined,
-          originalText: data.originalText,
-          translatedText: translated,
-          selectedLanguage: (data.selectedLanguage as 'en' | 'te' | 'hi') || speech.language,
-          matchedSignIds: reverse.matchedSigns.map((s) => s.id),
-          unsupportedTokens: reverse.unsupportedTokens,
-          confirmed: true,
-        });
-      }
-    },
-    [addMessage, speech.language, speech.selectedVoiceURI, speech.speechRate, speech.volume]
-  );
-
-  const activateLocalTabFallback = useCallback(
-    (cleanRoom: string, reason?: string) => {
-      if (broadcastRef.current) {
-        broadcastRef.current.close();
-        broadcastRef.current = null;
-      }
-      if (typeof BroadcastChannel !== 'undefined') {
-        const bc = new BroadcastChannel(`signbridge-room-${cleanRoom}`);
-        bc.onmessage = (ev) => {
-          if (ev.data && typeof ev.data === 'object') {
-            void handleIncomingSyncPayload(ev.data as Record<string, unknown>);
-          }
-        };
-        bc.postMessage({ type: 'tab_hello', clientId: clientIdRef.current });
-        broadcastRef.current = bc;
-        setSyncMode('local-tabs');
-        setWsConnected(true);
-        setWsParticipants((p) => Math.max(1, p));
-        setWsError(null);
-        setWsStatusNote(
-          reason ||
-            'Same-browser multi-tab sync active. For two separate devices over the internet, paste your Render backend URL below (or set VITE_API_BASE_URL in Vercel).'
-        );
-      } else {
-        setWsConnected(false);
-        setSyncMode('none');
-        setWsError(
-          reason ||
-            'No WebSocket backend URL configured. Deploy the FastAPI backend (e.g. Render) and enter its URL below.'
-        );
-      }
-    },
-    [handleIncomingSyncPayload]
-  );
-
-  const connectToRoom = useCallback(
-    async (targetRoom: string, explicitName?: string, explicitRole?: 'both' | 'deaf' | 'hearing') => {
-      const cleanRoom = normalizeRoomCodeInput(targetRoom);
-      setRoomId(cleanRoom);
-      if (wsRef.current) {
-        wsRef.current.close();
-        wsRef.current = null;
-      }
-      if (broadcastRef.current) {
-        broadcastRef.current.close();
-        broadcastRef.current = null;
-      }
-      setWsError(null);
-      setWsStatusNote(null);
-
-      const effectiveApi = normalizeServerUrl(syncServerUrl);
-      if (typeof window !== 'undefined' && effectiveApi) {
-        window.localStorage.setItem(SYNC_URL_STORAGE_KEY, effectiveApi);
-      }
-
-      if (!effectiveApi && !isLocalHostOrigin()) {
-        activateLocalTabFallback(
-          cleanRoom,
-          'Deployed static site has no backend URL set yet — same-browser multi-tab sync is active. Enter your Render backend URL below (or configure VITE_API_BASE_URL in Vercel) for cross-device chat.'
-        );
-        return;
-      }
-
-      const activeName = (explicitName ?? displayName).trim() || 'Guest';
-      const activeRole = explicitRole ?? deviceRole;
-      const query = `?name=${encodeURIComponent(activeName)}&role=${encodeURIComponent(activeRole)}`;
-
-      if (effectiveApi && effectiveApi.startsWith('http')) {
-        setWsStatusNote('Connecting to backend sync server (waking Render if idle)...');
-        try {
-          await fetch(`${effectiveApi}/api/health`);
-        } catch {
-          // Proceed to WebSocket attempt or fallback cleanly on socket error
-        }
-      }
-
-      const wsUrl = effectiveApi
-        ? `${effectiveApi.replace(/^http/, 'ws')}/ws/conversation/${cleanRoom}${query}`
-        : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws/conversation/${cleanRoom}${query}`;
-
-      const socket = new WebSocket(wsUrl);
-
-      socket.onopen = () => {
-        setWsConnected(true);
-        setSyncMode('cloud');
-        setWsStatusNote(null);
-        setWsError(null);
-      };
-      socket.onclose = (ev) => {
-        wsRef.current = null;
-        if (!ev.wasClean && !effectiveApi && !isLocalHostOrigin()) {
-          return;
-        }
-        setWsConnected(false);
-        setSyncMode('none');
-        setWsParticipants(0);
-        setWsMembers([]);
-      };
-      socket.onerror = () => {
-        if (!effectiveApi) {
-          activateLocalTabFallback(
-            cleanRoom,
-            'Backend sync server offline locally — switched to same-browser tab sync. Start FastAPI (`uvicorn app.main:app --port 8000`) or enter your Render URL for cross-device sync.'
-          );
-        } else {
-          setWsConnected(false);
-          setSyncMode('none');
-          setWsError(
-            `Could not reach sync server at ${effectiveApi}. Check that your Render backend is awake and supports WebSockets.`
-          );
-        }
-      };
-      socket.onmessage = async (event) => {
-        try {
-          const data = JSON.parse(event.data) as Record<string, unknown>;
-          await handleIncomingSyncPayload(data);
-        } catch {
-          // Ignore malformed non-JSON frames
-        }
-      };
-
-      wsRef.current = socket;
-    },
-    [activateLocalTabFallback, deviceRole, displayName, handleIncomingSyncPayload, syncServerUrl]
-  );
-
-  useEffect(() => {
-    if (initialRoomParam && !autoJoinedRef.current) {
-      autoJoinedRef.current = true;
-      void connectToRoom(initialRoomParam);
-    }
-  }, [connectToRoom, initialRoomParam]);
-
-  useEffect(() => {
-    if (wsConnected && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(
-        JSON.stringify({
-          type: 'update_profile',
-          name: displayName.trim() || 'Guest',
-          role: deviceRole,
-        })
-      );
-    }
-  }, [deviceRole, displayName, wsConnected]);
-
-  const toggleWebSocketRoom = useCallback(() => {
-    if (wsConnected) {
-      wsRef.current?.close();
-      wsRef.current = null;
-      broadcastRef.current?.close();
-      broadcastRef.current = null;
-      setWsConnected(false);
-      setSyncMode('none');
-      setWsParticipants(0);
-      setWsMembers([]);
-      setWsStatusNote(null);
-      return;
-    }
-    void connectToRoom(roomId);
-  }, [connectToRoom, roomId, wsConnected]);
-
-  const handleCopyRoomCode = async () => {
-    const cleanRoom = normalizeRoomCodeInput(roomId);
-    try {
-      await navigator.clipboard?.writeText(cleanRoom);
-      setCodeCopied(true);
-      window.setTimeout(() => setCodeCopied(false), 2000);
-    } catch {
-      setWsError(`Share this room code: ${cleanRoom}`);
-    }
-  };
-
-  const handleCopyInviteLink = async () => {
-    const cleanRoom = normalizeRoomCodeInput(roomId);
-    const effectiveApi = normalizeServerUrl(syncServerUrl);
-    const apiQuery = effectiveApi ? `&api=${encodeURIComponent(effectiveApi)}` : '';
-    const inviteUrl = `${window.location.origin}/conversation?room=${encodeURIComponent(cleanRoom)}${apiQuery}`;
-    try {
-      await navigator.clipboard?.writeText(inviteUrl);
-      setLinkCopied(true);
-      window.setTimeout(() => setLinkCopied(false), 2000);
-    } catch {
-      setWsError(`Share this link to join room ${cleanRoom}: ${inviteUrl}`);
-    }
-  };
 
   const handleFrameLandmarks = useCallback(
     async (frame: FrameLandmarks | null, fps: number) => {
@@ -424,7 +96,6 @@ export const TwoWayConversationPage: React.FC = () => {
   );
 
   const handleDeafConfirmSend = async (confirmedText: string, tokens: string[]) => {
-    const senderName = displayName.trim() || undefined;
     const translatedText = {
       en: confirmedText,
       te: sentenceResult.translations.te || confirmedText,
@@ -432,34 +103,11 @@ export const TwoWayConversationPage: React.FC = () => {
     };
     await addMessage({
       sender: 'deaf_signer',
-      senderName,
       rawSigns: tokens,
       originalText: confirmedText,
       translatedText,
       selectedLanguage: speech.language,
       confirmed: true,
-    });
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(
-        JSON.stringify({
-          clientId: clientIdRef.current,
-          sender: 'deaf_signer',
-          senderName: senderName || 'Deaf Signer',
-          rawSigns: tokens,
-          originalText: confirmedText,
-          translatedText,
-          selectedLanguage: speech.language,
-        })
-      );
-    }
-    broadcastRef.current?.postMessage({
-      clientId: clientIdRef.current,
-      sender: 'deaf_signer',
-      senderName: senderName || 'Deaf Signer',
-      rawSigns: tokens,
-      originalText: confirmedText,
-      translatedText,
-      selectedLanguage: speech.language,
     });
     clearSentence();
   };
@@ -469,7 +117,6 @@ export const TwoWayConversationPage: React.FC = () => {
     const text = hearingInput.trim();
     if (!text) return;
 
-    const senderName = displayName.trim() || undefined;
     const reverse = translateTextToAsl(text);
     setLastHearingReply(text);
     setActiveReplaySigns(reverse.matchedSigns);
@@ -478,33 +125,12 @@ export const TwoWayConversationPage: React.FC = () => {
     const translatedText = { en: text, te: text, hi: text };
     await addMessage({
       sender: 'hearing_speaker',
-      senderName,
       originalText: text,
       translatedText,
       selectedLanguage: speech.language,
       matchedSignIds: reverse.matchedSigns.map((s) => s.id),
       unsupportedTokens: reverse.unsupportedTokens,
       confirmed: true,
-    });
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(
-        JSON.stringify({
-          clientId: clientIdRef.current,
-          sender: 'hearing_speaker',
-          senderName: senderName || 'Hearing Speaker',
-          originalText: text,
-          translatedText,
-          selectedLanguage: speech.language,
-        })
-      );
-    }
-    broadcastRef.current?.postMessage({
-      clientId: clientIdRef.current,
-      sender: 'hearing_speaker',
-      senderName: senderName || 'Hearing Speaker',
-      originalText: text,
-      translatedText,
-      selectedLanguage: speech.language,
     });
     setHearingInput('');
   };
@@ -609,35 +235,6 @@ export const TwoWayConversationPage: React.FC = () => {
             ))}
           </div>
 
-          <div
-            role="group"
-            aria-label="Device role view"
-            className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-xs"
-          >
-            <Smartphone className="w-3.5 h-3.5 text-[var(--accent-primary)] ml-2 mr-0.5" />
-            {(
-              [
-                ['both', 'Split View'],
-                ['deaf', 'Deaf Device'],
-                ['hearing', 'Hearing Device'],
-              ] as const
-            ).map(([roleKey, label]) => (
-              <button
-                key={roleKey}
-                type="button"
-                onClick={() => setDeviceRole(roleKey)}
-                aria-pressed={deviceRole === roleKey}
-                className={`px-2.5 py-1.5 rounded-lg font-medium transition-all ${
-                  deviceRole === roleKey
-                    ? 'btn-gold-primary'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
           <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)] cursor-pointer">
             <input
               type="checkbox"
@@ -649,158 +246,10 @@ export const TwoWayConversationPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Multi-User Live Room Lobby: Join with Room Code */}
-      <section aria-label="Live Conversation Room Lobby" className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs">
-              <UserPlus className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-              <input
-                type="text"
-                value={roomId}
-                onChange={(e) => setRoomId(e.target.value.toUpperCase())}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !wsConnected) {
-                    e.preventDefault();
-                    connectToRoom(roomId);
-                  }
-                }}
-                disabled={wsConnected}
-                placeholder="Enter code (e.g. SB-7K4M92)"
-                aria-label="Live WebSocket room ID"
-                className="w-40 sm:w-44 bg-transparent font-mono uppercase text-[var(--text-primary)] placeholder:normal-case placeholder:font-sans placeholder:text-[var(--text-secondary)]/60 outline-none disabled:opacity-60"
-              />
-              <button
-                type="button"
-                onClick={toggleWebSocketRoom}
-                className={`inline-flex items-center gap-1 rounded-lg px-3 py-1 font-semibold transition-all ${
-                  wsConnected
-                    ? 'bg-rose-500/15 text-rose-400 border border-rose-500/35 hover:bg-rose-500/25'
-                    : 'bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] border border-[var(--accent-primary)]/45 hover:bg-[var(--accent-primary)]/30'
-                }`}
-              >
-                {wsConnected ? <LogOut className="w-3.5 h-3.5" /> : <Radio className="w-3.5 h-3.5" />}
-                <span>{wsConnected ? 'Leave Room' : 'Join Room'}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <input
-              type="text"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="Your name (optional)"
-              aria-label="Your participant name"
-              className="w-36 sm:w-40 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 outline-none focus:border-[var(--accent-primary)]"
-            />
-            <input
-              type="url"
-              value={syncServerUrl}
-              onChange={(e) => {
-                const v = e.target.value;
-                setSyncServerUrl(v);
-                if (typeof window !== 'undefined') {
-                  window.localStorage.setItem(SYNC_URL_STORAGE_KEY, normalizeServerUrl(v));
-                }
-              }}
-              disabled={wsConnected}
-              placeholder="Backend URL (e.g. https://...onrender.com)"
-              aria-label="Sync server backend URL"
-              className="w-56 sm:w-64 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 outline-none focus:border-[var(--accent-primary)] disabled:opacity-60"
-            />
-            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)]">
-              {wsConnected ? (
-                <>
-                  <Radio className="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
-                  <strong className="text-emerald-500">
-                    {syncMode === 'local-tabs' ? 'Tab Sync On' : `${wsParticipants || 1} online`}
-                  </strong>
-                </>
-              ) : (
-                <>
-                  <WifiOff className="w-3.5 h-3.5" />
-                  <span>Offline / Single-Device</span>
-                </>
-              )}
-            </span>
-          </div>
-        </div>
-
-        {(wsConnected || wsError || wsStatusNote) && (
-          <div
-            role="status"
-            className={`rounded-xl border px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 ${
-              wsError
-                ? 'bg-rose-500/10 border-rose-500/35 text-rose-400'
-                : syncMode === 'local-tabs'
-                  ? 'bg-amber-500/10 border-amber-500/35 text-amber-300'
-                  : 'bg-emerald-500/10 border-emerald-500/35 text-emerald-500'
-            }`}
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <Users className="w-4 h-4 shrink-0" />
-              {wsError ? (
-                <span>{wsError}</span>
-              ) : (
-                <>
-                  <span>
-                    Room Code: <strong className="font-mono tracking-wider text-sm">{normalizeRoomCodeInput(roomId)}</strong>
-                  </span>
-                  <span className="text-[var(--text-secondary)]">
-                    •{' '}
-                    {wsStatusNote ||
-                      (wsParticipants >= 2
-                        ? `${wsParticipants} users connected in live chat`
-                        : 'Share this code or link so 2+ users can join')}
-                  </span>
-                </>
-              )}
-            </div>
-
-            {wsConnected && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleCopyRoomCode}
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-semibold"
-                >
-                  {codeCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-[var(--accent-primary)]" />}
-                  <span>{codeCopied ? 'Code Copied!' : 'Copy Code'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopyInviteLink}
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-semibold"
-                >
-                  {linkCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <ExternalLink className="w-3.5 h-3.5 text-[var(--accent-primary)]" />}
-                  <span>{linkCopied ? 'Link Copied!' : 'Copy Join Link'}</span>
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {wsConnected && wsMembers.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-            <span className="font-semibold">Joined Participants:</span>
-            {wsMembers.map((member, idx) => (
-              <span
-                key={`${member.name}-${idx}`}
-                className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]"
-              >
-                {member.name} ({member.role === 'deaf' ? 'Deaf' : member.role === 'hearing' ? 'Hearing' : 'Split'})
-              </span>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Split Screen / Single-Device Role Focus */}
-      <div className={`grid gap-6 items-start ${deviceRole === 'both' ? 'lg:grid-cols-2' : 'lg:grid-cols-1'}`}>
+      {/* Split Screen */}
+      <div className="grid lg:grid-cols-2 gap-6 items-start">
         {/* Deaf Signer's Side */}
-        {deviceRole !== 'hearing' && (
-          <section aria-label="Deaf Signer Workspace" className="space-y-4">
+        <section aria-label="Deaf Signer Workspace" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] text-xs font-semibold inline-block">
               Deaf Signer&apos;s Side ({signLanguage === 'isl' ? 'ISL / Sign → Speech' : 'ASL → Speech'})
@@ -854,20 +303,17 @@ export const TwoWayConversationPage: React.FC = () => {
           <RecognitionStatusPanel recognition={recognition} onAcceptToken={addToken} />
           <SentenceBuilderPanel onConfirmAndSend={handleDeafConfirmSend} />
         </section>
-        )}
 
-        {/* Hearing Person's Side / Incoming Sign Reply */}
+        {/* Hearing Person's Side */}
         <section aria-label="Hearing Person Workspace" className="space-y-4">
-          {deviceRole !== 'deaf' && (
-            <>
-              <div className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-500 text-xs font-semibold inline-block">
-                Hearing Person&apos;s Side ({signLanguage === 'isl' ? 'Speech / Text → ISL' : 'Speech / Text → ASL'})
-              </div>
+          <div className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-500 text-xs font-semibold inline-block">
+            Hearing Person&apos;s Side ({signLanguage === 'isl' ? 'Speech / Text → ISL' : 'Speech / Text → ASL'})
+          </div>
 
-              <form
-                onSubmit={handleHearingSend}
-                className="glass-card rounded-2xl p-5 space-y-4"
-              >
+          <form
+            onSubmit={handleHearingSend}
+            className="glass-card rounded-2xl p-5 space-y-4"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <h2 className="font-semibold text-base text-[var(--text-primary)]">Speak or Type Reply</h2>
@@ -939,14 +385,6 @@ export const TwoWayConversationPage: React.FC = () => {
               </span>
             </button>
           </form>
-            </>
-          )}
-
-          {deviceRole === 'deaf' && (
-            <div className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-500 text-xs font-semibold inline-block">
-              Incoming Hearing Replies (Live Sign Replay)
-            </div>
-          )}
 
           {signLanguage === 'isl' && activeIslFolders.length > 0 && (
             <div className="glass-card rounded-2xl p-4 space-y-2.5">

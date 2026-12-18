@@ -43,4 +43,14 @@ describe('sentenceBuilder', () => {
     const res = buildSentenceFromTokens(['H', 'E', 'L', 'P']);
     expect(res.suggestedSentence).toBe('Help.');
   });
+
+  it('constructs everyday conversational greetings and WH-questions cleanly', () => {
+    const howDoing = buildSentenceFromTokens(['YOU', 'DO', 'HOW']);
+    expect(howDoing.suggestedSentence).toBe('How are you doing?');
+    expect(howDoing.translations.te).toContain('ఎలా');
+    expect(howDoing.translations.hi).toContain('कैसे');
+
+    const morning = buildSentenceFromTokens(['GOOD', 'MORNING']);
+    expect(morning.suggestedSentence).toBe('Good morning!');
+  });
 });

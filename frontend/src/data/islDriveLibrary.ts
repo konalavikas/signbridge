@@ -54,6 +54,8 @@ export interface IslCurriculumTopic {
   driveLetter: string;
   guidance: string;
   regionalNote: string;
+  youtubeVideoId?: string;
+  youtubeTitle?: string;
 }
 
 export interface IslSentenceModule {
@@ -232,6 +234,92 @@ export const ISL_CURRICULUM_TOPICS: IslCurriculumTopic[] = [
       'Point or pulse two index fingers near the area of discomfort while showing intensity on the face (non-manual marker).',
     regionalNote: 'Facial expression encodes severity in authentic ISL communication.',
   },
+  ...(
+    [
+      ['isl-how', 'HOW', 'How (Question)', 'everyday', 'How', 'ఎలా', 'कैसे', 'H', 'Ask with outward rolling palms and furrowed question brows.'],
+      ['isl-do', 'DO', 'Do / Doing', 'everyday', 'Do / Doing', 'చేయడం', 'करना / कर रहे', 'D', 'Show everyday action with rhythmic palm or hand movement.'],
+      ['isl-fine', 'FINE', 'Fine / Okay', 'greetings', 'Fine / Okay', 'బాగున్నాను', 'ठीक हूँ', 'F', 'Tap thumb cleanly onto chest with a reassuring expression.'],
+      ['isl-morning', 'MORNING', 'Good Morning', 'greetings', 'Morning', 'ఉదయం', 'सुबह', 'M', 'Raise the dominant arm smoothly above the folded forearm like sunrise.'],
+      ['isl-come', 'COME', 'Come Here', 'everyday', 'Come', 'రండి', 'आओ', 'C', 'Beckon smoothly inward toward your chest with index or palm.'],
+      ['isl-go', 'GO', 'Go / Leave', 'everyday', 'Go', 'వెళ్ళండి', 'जाओ', 'G', 'Sweep index finger or flat palm cleanly forward away from torso.'],
+      ['isl-wait', 'WAIT', 'Wait / Hold On', 'everyday', 'Wait', 'ఆగండి', 'रुकिए', 'W', 'Hold open palms up or raised in a calm waiting gesture.'],
+      ['isl-work', 'WORK', 'Work / Job', 'education', 'Work / Job', 'పని', 'काम', 'W', 'Tap closed wrists/fists rhythmically at chest level.'],
+      ['isl-write', 'WRITE', 'Write / Notes', 'education', 'Write', 'రాయండి', 'लिखना', 'W', 'Trace pen grip smoothly across the opposite open palm.'],
+      ['isl-walk', 'WALK', 'Walk', 'transportation', 'Walk', 'నడవండి', 'चलना', 'W', 'Alternate palms smoothly in a steady walking step.'],
+      ['isl-car', 'CAR', 'Car / Vehicle', 'transportation', 'Car', 'కారు', 'कार', 'C', 'Grip an imaginary steering wheel cleanly with both fists.'],
+      ['isl-tea', 'TEA', 'Tea / Chai', 'food_water', 'Tea / Chai', 'టీ', 'चाय', 'T', 'Bring pinched fingers gently to mouth in a sipping motion.'],
+      ['isl-milk', 'MILK', 'Milk', 'food_water', 'Milk', 'పాలు', 'दूध', 'M', 'Open and squeeze loose fists gently at chest height.'],
+      ['isl-mother', 'MOTHER', 'Mother (Amma / Maa)', 'everyday', 'Mother', 'అమ్మ', 'माँ', 'M', 'Verify regional ISL MOTHER signs in Folder M.'],
+      ['isl-child', 'CHILD', 'Child / Kid', 'everyday', 'Child', 'పిల్లలు', 'बच्चा', 'C', 'Pat flat palm gently downward at waist/child height.'],
+      ['isl-police', 'POLICE', 'Police / Emergency Help', 'emergency', 'Police', 'పోలీసు', 'पुलिस', 'P', 'Tap chest/shoulder badge or check Folder P for urgent police sign.'],
+      ['isl-question', 'QUESTION', 'Question / Ask', 'education', 'Question', 'ప్రశ్న', 'सवाल', 'Q', 'Trace question mark smoothly paired with inquisitive brows.'],
+      ['isl-sign', 'SIGN', 'Sign Language', 'education', 'Sign Language', 'సంకేత భాష', 'सांकेतिक भाषा', 'S', 'Circle both index fingers alternately in front of the chest.'],
+      ['isl-student', 'STUDENT', 'Student / Learner', 'education', 'Student', 'విద్యార్థి', 'छात्र', 'S', 'Pair learning forehead tap with downward person gesture.'],
+      ['isl-teacher', 'TEACHER', 'Teacher / Educator', 'education', 'Teacher', 'ఉపాధ్యాయుడు', 'शिक्षक', 'T', 'Pair outward teaching gesture from temples with person marker.'],
+      ['isl-time', 'TIME', 'Time / Hour', 'everyday', 'Time', 'సమయం', 'समय', 'T', 'Tap the wrist cleanly to indicate clock time.'],
+      ['isl-india', 'INDIA', 'India', 'everyday', 'India', 'భారతదేశం', 'भारत', 'I', 'Point lightly near the forehead/bindi point (standard ISL country sign).'],
+      ['isl-city', 'CITY', 'City / Town', 'transportation', 'City', 'నగరం', 'शहर', 'C', 'Touch angled fingertips together cleanly for city buildings.'],
+      ['isl-close', 'CLOSE', 'Close / Near', 'everyday', 'Close / Near', 'మూసివేయండి / దగ్గర', 'बंद / पास', 'C', 'Bring open flat palms smoothly together.'],
+      ['isl-cold', 'COLD', 'Cold / Chilly', 'everyday', 'Cold', 'చలి', 'ठंड', 'C', 'Hold clenched fists near chest and shiver slightly.'],
+      ['isl-home', 'HOME', 'Home / House', 'everyday', 'Home', 'ఇల్లు', 'घर', 'H', 'Shape roof fingertips or mouth-to-cheek tap; compare Folder H.'],
+      ['isl-friend', 'FRIEND', 'Friend', 'everyday', 'Friend', 'స్నేహితుడు', 'दोस्त', 'F', 'Hook or clasp index fingers together warmly.'],
+      ['isl-happy', 'HAPPY', 'Happy / Joy', 'greetings', 'Happy', 'సంతోషం', 'खुश', 'H', 'Brush chest upward smoothly with a smiling expression.'],
+    ] as const
+  ).map(([id, gloss, title, category, en, te, hi, driveLetter, guidance]) => ({
+    id,
+    gloss,
+    title,
+    category: category === 'everyday' || category === 'education' || category === 'food_water' || category === 'transportation' ? ('daily' as const) : (category as 'greetings' | 'emergency'),
+    meanings: { en, te, hi },
+    driveLetter,
+    guidance,
+    regionalNote: `Trained ISL dataset class & Folder ${driveLetter} Drive reference.`,
+  })),
+  ...(
+    [
+      ['isl-obj-pen', 'PEN', 'Pen (@ISLRTC)', 'Pen', 'పెన్ను', 'पेन', 'P', 'Hold thumb and index in a writing grip and trace across the open palm.', 'yk1x10hOd1M', 'pen (sign 1)'],
+      ['isl-obj-pencil', 'PENCIL', 'Pencil (@ISLRTC)', 'Pencil', 'పెన్సిల్', 'पेंसिल', 'P', 'Touch pinched fingers lightly near mouth then glide across palm.', 'EbmFC4EitxU', 'pencil (sign 2)'],
+      ['isl-obj-paper', 'PAPER', 'Paper (@ISLRTC)', 'Paper', 'కాగితం', 'कागज़', 'P', 'Brush dominant open palm across non-dominant palm.', 'KGd-YJ5cDTM', 'paper'],
+      ['isl-obj-table', 'TABLE', 'Table / Desk (@ISLRTC)', 'Table / Desk', 'బల్ల / టేబుల్', 'मेज़ / टेबल', 'T', 'Stack flat forearms horizontally to represent a flat tabletop.', 'YQflbkaOx2g', 'table, desk'],
+      ['isl-obj-chair', 'CHAIR', 'Chair (@ISLRTC)', 'Chair', 'కుర్చీ', 'कुर्सी', 'C', 'Place two extended fingers downward onto the opposite two fingers.', 'KoOiaLISDRI', 'chair'],
+      ['isl-obj-bag', 'BAG', 'Bag (@ISLRTC)', 'Bag', 'సంచి / బ్యాగ్', 'बैग', 'B', 'Hold a fist grip near waist or shoulder like carrying a bag.', 'yqRuuOhG1Cs', 'bag'],
+      ['isl-obj-bottle', 'BOTTLE', 'Bottle (@ISLRTC)', 'Bottle', 'బాటిల్', 'बोतल', 'B', 'Hold a curved C-hand above your flat palm like a bottle.', 'Rc_b4h5nFqo', 'bottle'],
+      ['isl-obj-cup', 'CUP', 'Cup (@ISLRTC)', 'Cup', 'కప్పు', 'कप', 'C', 'Rest a curved C-hand onto your open palm.', 'S2TNXO2ObBo', 'cup'],
+      ['isl-obj-plate', 'PLATE', 'Plate (@ISLRTC)', 'Plate', 'పళ్ళెం / ప్లేట్', 'थाली / प्लेट', 'P', 'Outline a circular plate rim with both curved hands.', 'g3I84gVyO9E', 'plate (sign 1)'],
+      ['isl-obj-spoon', 'SPOON', 'Spoon (@ISLRTC)', 'Spoon', 'స్పూన్', 'चम्मच', 'S', 'Scoop dominant curved fingers upward from your cupped palm.', 'xNjvVLsrfbc', 'spoon (sign 1)'],
+      ['isl-obj-bowl', 'BOWL', 'Bowl (@ISLRTC)', 'Bowl', 'గిన్నె', 'कटोरा', 'B', 'Cup both palms together in a clean bowl shape.', 'doWXendPFc0', 'bowl (sign 1)'],
+      ['isl-obj-glass', 'GLASS', 'Glass (@ISLRTC)', 'Glass', 'గ్లాసు', 'गिलास', 'G', 'Hold a C-grip and tilt toward your lips cleanly.', 'l_iVlaZg-so', 'glass'],
+      ['isl-obj-glasses', 'GLASSES', 'Glasses / Spectacles (@ISLRTC)', 'Glasses / Spectacles', 'కళ్ళద్దాలు', 'चश्मा', 'G', 'Form thumb-index circles around both eyes.', 'nRHDYOP78eE', 'spectacles'],
+      ['isl-obj-phone', 'PHONE', 'Phone (@ISLRTC)', 'Phone', 'ఫోన్', 'फ़ोन', 'P', 'Hold a curved palm or Y-handshape cleanly beside your ear.', 'YhHAI3h-Pno', 'phone'],
+      ['isl-obj-key', 'KEY', 'Key (@ISLRTC)', 'Key', 'తాళం చెవి', 'चाबी', 'K', 'Twist a bent index finger against your opposite palm.', 'FathKZe6_LI', 'key'],
+      ['isl-obj-door', 'DOOR', 'Door (@ISLRTC)', 'Door', 'తలుపు', 'दरवाज़ा', 'D', 'Swing one flat palm open outward from the other stationary palm.', 'EXJmDDFi-5g', 'door'],
+      ['isl-obj-window', 'WINDOW', 'Window (@ISLRTC)', 'Window', 'కిటికీ', 'खिड़की', 'W', 'Slide upper flat forearm up and down above lower arm.', 'IGLajxnXGIU', 'window'],
+      ['isl-obj-fan', 'FAN', 'Fan (@ISLRTC)', 'Fan', 'ఫ్యాన్', 'पंखा', 'F', 'Rotate your index finger smoothly overhead.', 'DY7bPAPaDTM', 'fan'],
+      ['isl-obj-lamp', 'LAMP', 'Lamp (@ISLRTC)', 'Lamp', 'దీపం / లైట్', 'लैंप', 'L', 'Snap pinched fingers open upward to show light beaming.', 'n_8B2_ChR7I', 'lamp'],
+      ['isl-obj-tv', 'TELEVISION', 'Television (@ISLRTC)', 'Television', 'టీవీ', 'टीवी', 'T', 'Trace screen edges cleanly as shown in the @ISLRTC clip.', 'J0Jx4BIuGn0', 'television'],
+      ['isl-obj-laptop', 'LAPTOP', 'Laptop / Computer (@ISLRTC)', 'Laptop / Computer', 'ల్యాప్‌టాప్', 'लैपटॉप', 'L', 'Lift top hand open from bottom palm like a laptop lid.', 'zkOqvdkGpS4', 'laptop (sign 2)'],
+      ['isl-obj-clock', 'CLOCK', 'Clock (@ISLRTC)', 'Clock', 'గడియారం', 'घड़ी', 'C', 'Tap wrist watch spot then trace clock circle.', 'Ju08b0MS8-4', 'clock (sign2)'],
+      ['isl-obj-money', 'MONEY', 'Money (@ISLRTC)', 'Money', 'డబ్బు', 'पैसा', 'M', 'Tap pinched O-hand twice onto open upward palm.', 'yzO4HfBGZO4', 'Money'],
+      ['isl-obj-box', 'BOX', 'Box (@ISLRTC)', 'Box', 'బాక్స్', 'डिब्बा', 'B', 'Shape four sides of a box with flat hands.', 'OC7HHIF25ik', 'box'],
+      ['isl-obj-soap', 'SOAP', 'Soap (@ISLRTC)', 'Soap', 'సబ్బు', 'साबुन', 'S', 'Rub open palms together in a clean hand-washing motion.', 'hurQiZ-f8WI', 'soap'],
+      ['isl-obj-towel', 'TOWEL', 'Towel (@ISLRTC)', 'Towel', 'టవల్', 'तौलिया', 'T', 'Move closed fists side-to-side behind shoulders or chest.', 'yNv7aFGlGFA', 'towel'],
+      ['isl-obj-mirror', 'MIRROR', 'Mirror (@ISLRTC)', 'Mirror', 'అద్దం', 'आईना', 'M', 'Hold flat open palm facing face and tilt gently.', 'I5Nw8MVpZt8', 'mirror'],
+      ['isl-obj-scissors', 'SCISSORS', 'Scissors (@ISLRTC)', 'Scissors', 'కత్తెర', 'कैंची', 'S', 'Open and close extended index & middle fingers smoothly.', '2Os6w6jmxIg', 'scissors'],
+      ['isl-obj-umbrella', 'UMBRELLA', 'Umbrella (@ISLRTC)', 'Umbrella', 'గొడుగు', 'छाता', 'U', 'Push upper fist cleanly upward above lower grip.', '1xTATM3v8k4', 'umbrella (sign 1)'],
+      ['isl-obj-sofa', 'SOFA', 'Sofa (@ISLRTC)', 'Sofa', 'సోఫా', 'सोफ़ा', 'S', 'Sweep flat palms outward along seat level.', 'ds5AgTizcgg', 'sofa'],
+    ] as const
+  ).map(([id, gloss, title, en, te, hi, driveLetter, guidance, youtubeVideoId, youtubeTitle]) => ({
+    id,
+    gloss,
+    title,
+    category: 'daily' as const,
+    meanings: { en, te, hi },
+    driveLetter,
+    guidance,
+    regionalNote: `Official ISLRTC YouTube dictionary video ("${youtubeTitle}") + Folder ${driveLetter} reference.`,
+    youtubeVideoId,
+    youtubeTitle,
+  })),
 ];
 
 export const ISL_SENTENCE_MODULES: IslSentenceModule[] = [

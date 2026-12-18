@@ -147,6 +147,86 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     alternatives: ['I am not sure.'],
     name: 'ASL Negation: I + NO + KNOW',
   },
+  {
+    pattern: ['YOU', 'HOW'],
+    en: 'How are you?',
+    te: 'మీరు ఎలా ఉన్నారు?',
+    hi: 'आप कैसे हैं?',
+    alternatives: ['How are you doing?'],
+    name: 'WH-Final Greeting: YOU + HOW',
+  },
+  {
+    pattern: ['YOU', 'DO', 'HOW'],
+    en: 'How are you doing?',
+    te: 'మీరు ఎలా ఉన్నారు? ఏం చేస్తున్నారు?',
+    hi: 'आप कैसे हैं? क्या कर रहे हैं?',
+    alternatives: ['How are you?'],
+    name: 'Conversational WH-Final: YOU + DO + HOW',
+  },
+  {
+    pattern: ['YOU', 'DO', 'WHAT'],
+    en: 'What are you doing?',
+    te: 'మీరు ఏం చేస్తున్నారు?',
+    hi: 'आप क्या कर रहे हैं?',
+    alternatives: ['What are you working on?'],
+    name: 'Conversational WH-Final: YOU + DO + WHAT',
+  },
+  {
+    pattern: ['I', 'FINE'],
+    en: 'I am fine.',
+    te: 'నేను బాగున్నాను.',
+    hi: 'मैं ठीक हूँ।',
+    alternatives: ['I am doing well.'],
+    name: 'Greeting Reply: I + FINE',
+  },
+  {
+    pattern: ['GOOD', 'MORNING'],
+    en: 'Good morning!',
+    te: 'శుభోదయం!',
+    hi: 'सुप्रभात!',
+    alternatives: ['Morning!'],
+    name: 'Greeting: GOOD + MORNING',
+  },
+  {
+    pattern: ['I', 'HOME', 'GO'],
+    en: 'I am going home.',
+    te: 'నేను ఇంటికి వెళ్తున్నాను.',
+    hi: 'मैं घर जा रहा हूँ।',
+    alternatives: ['Heading home.'],
+    name: 'SOV / Topic-Comment: I + HOME + GO',
+  },
+  {
+    pattern: ['TEA', 'PLEASE'],
+    en: 'Tea, please.',
+    te: 'దయచేసి టీ ఇవ్వండి.',
+    hi: 'कृपया चाय दीजिए।',
+    alternatives: ['Could I have some tea?'],
+    name: 'Polite Request: TEA + PLEASE',
+  },
+  {
+    pattern: ['I', 'PEN', 'WANT'],
+    en: 'I want a pen.',
+    te: 'నాకు ఒక పెన్ను కావాలి.',
+    hi: 'मुझे एक पेन चाहिए।',
+    alternatives: ['Could I borrow a pen?'],
+    name: 'Object Request: I + PEN + WANT',
+  },
+  {
+    pattern: ['I', 'PEN', 'NEED'],
+    en: 'I need a pen.',
+    te: 'నాకు పెన్ను అవసరం ఉంది.',
+    hi: 'मुझे पेन की ज़रूरत है।',
+    alternatives: ['Do you have a pen?'],
+    name: 'Object Request: I + PEN + NEED',
+  },
+  {
+    pattern: ['TABLE', 'WHERE'],
+    en: 'Where is the table?',
+    te: 'టేబుల్ ఎక్కడ ఉంది?',
+    hi: 'मेज़ कहाँ है?',
+    alternatives: ['Which table is available?'],
+    name: 'WH-Final Object Question: TABLE + WHERE',
+  },
 ];
 
 function lookupTokenMeaning(gloss: string, lang: SupportedLanguage): string {
@@ -227,7 +307,7 @@ export function buildSentenceFromTokens(rawTokens: string[]): SentenceConstructi
   const hasSubjectI = enWords[0] === 'I';
   const lastToken = enWords[enWords.length - 1];
   const isVerbLast = ['WANT', 'NEED', 'LEARN'].includes(lastToken);
-  const isWhLast = ['WHAT', 'WHERE'].includes(lastToken);
+  const isWhLast = ['WHAT', 'WHERE', 'HOW'].includes(lastToken);
 
   let suggestedEn = '';
   let ruleApplied = isFingerspelled

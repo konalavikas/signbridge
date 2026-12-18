@@ -1,9 +1,10 @@
 import os
+import secrets
 from collections import defaultdict
 from contextlib import asynccontextmanager
-from typing import Dict, List
+from typing import Any, Dict, List
 from dotenv import load_dotenv
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from app.routes.api import router as api_router
 from app.services.feedback_db import init_db
@@ -41,44 +42,126 @@ app.add_middleware(
 app.include_router(api_router)
 
 
+ROOM_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def normalize_room_code(raw: str) -> str:
+    cleaned = "".join(ch for ch in raw.strip().upper() if ch.isalnum() or ch in "-_")[:48]
+    return cleaned or "SIGNBRIDGE-ROOM-1"
+
+
 class ConversationRoomManager:
-    """In-memory WebSocket relay for real-time two-way ASL communication rooms."""
+    """In-memory WebSocket relay for real-time multi-user sign & speech rooms."""
 
     def __init__(self) -> None:
-        self.rooms: Dict[str, List[WebSocket]] = defaultdict(list)
+        self.rooms: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
 
-    async def connect(self, room_id: str, websocket: WebSocket) -> None:
+    async def connect(
+        self, room_id: str, websocket: WebSocket, name: str, role: str
+    ) -> None:
         await websocket.accept()
-        self.rooms[room_id].append(websocket)
+        self.rooms[room_id].append(
+            {
+                "ws": websocket,
+                "name": name[:32] or "Guest",
+                "role": role[:16] or "both",
+            }
+        )
+        await self.broadcast_presence(room_id)
 
-    def disconnect(self, room_id: str, websocket: WebSocket) -> None:
-        if websocket in self.rooms.get(room_id, []):
-            self.rooms[room_id].remove(websocket)
-        if not self.rooms.get(room_id):
+    async def update_member(
+        self, room_id: str, websocket: WebSocket, name: str | None, role: str | None
+    ) -> None:
+        for member in self.rooms.get(room_id, []):
+            if member["ws"] is websocket:
+                if name is not None and name.strip():
+                    member["name"] = name.strip()[:32]
+                if role is not None and role.strip():
+                    member["role"] = role.strip()[:16]
+                break
+        await self.broadcast_presence(room_id)
+
+    async def disconnect(self, room_id: str, websocket: WebSocket) -> None:
+        members = self.rooms.get(room_id, [])
+        self.rooms[room_id] = [m for m in members if m["ws"] is not websocket]
+        if not self.rooms[room_id]:
             self.rooms.pop(room_id, None)
+            return
+        await self.broadcast_presence(room_id)
+
+    def get_room_summary(self, room_id: str) -> Dict[str, Any]:
+        conns = self.rooms.get(room_id, [])
+        return {
+            "room": room_id,
+            "participants": len(conns),
+            "members": [{"name": m["name"], "role": m["role"]} for m in conns],
+        }
+
+    async def broadcast_presence(self, room_id: str) -> None:
+        conns = list(self.rooms.get(room_id, []))
+        payload = {"type": "room_status", **self.get_room_summary(room_id)}
+        dead: List[WebSocket] = []
+        for member in conns:
+            ws = member["ws"]
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            await self.disconnect(room_id, ws)
 
     async def broadcast(self, room_id: str, payload: dict, sender: WebSocket) -> None:
-        for conn in list(self.rooms.get(room_id, [])):
-            if conn is not sender:
+        dead: List[WebSocket] = []
+        for member in list(self.rooms.get(room_id, [])):
+            ws = member["ws"]
+            if ws is not sender:
                 try:
-                    await conn.send_json(payload)
+                    await ws.send_json(payload)
                 except Exception:
-                    self.disconnect(room_id, conn)
+                    dead.append(ws)
+        for ws in dead:
+            await self.disconnect(room_id, ws)
 
 
 room_manager = ConversationRoomManager()
 
 
+@app.post("/api/rooms")
+async def create_room() -> Dict[str, str]:
+    suffix = "".join(secrets.choice(ROOM_CODE_ALPHABET) for _ in range(6))
+    code = f"SB-{suffix}"
+    return {"room_code": code, "ws_path": f"/ws/conversation/{code}"}
+
+
+@app.get("/api/rooms/{room_id}")
+async def room_info(room_id: str) -> Dict[str, Any]:
+    safe_room = normalize_room_code(room_id)
+    return room_manager.get_room_summary(safe_room)
+
+
 @app.websocket("/ws/conversation/{room_id}")
-async def conversation_websocket(websocket: WebSocket, room_id: str) -> None:
-    safe_room = "".join(ch for ch in room_id if ch.isalnum() or ch in "-_")[:48] or "lobby"
-    await room_manager.connect(safe_room, websocket)
+async def conversation_websocket(
+    websocket: WebSocket,
+    room_id: str,
+    name: str = Query(default="Guest"),
+    role: str = Query(default="both"),
+) -> None:
+    safe_room = normalize_room_code(room_id)
+    await room_manager.connect(safe_room, websocket, name=name, role=role)
     try:
         while True:
             data = await websocket.receive_json()
             if isinstance(data, dict):
-                await room_manager.broadcast(safe_room, data, websocket)
+                if data.get("type") == "update_profile":
+                    await room_manager.update_member(
+                        safe_room,
+                        websocket,
+                        data.get("name"),
+                        data.get("role"),
+                    )
+                else:
+                    await room_manager.broadcast(safe_room, data, websocket)
     except WebSocketDisconnect:
-        room_manager.disconnect(safe_room, websocket)
+        await room_manager.disconnect(safe_room, websocket)
     except Exception:
-        room_manager.disconnect(safe_room, websocket)
+        await room_manager.disconnect(safe_room, websocket)

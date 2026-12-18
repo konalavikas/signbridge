@@ -2,21 +2,27 @@ import React, { useEffect, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   Film,
   Maximize2,
   Pause,
   Play,
   RotateCcw,
   ShieldAlert,
+  Video,
+  Volume2,
 } from 'lucide-react';
 import type { SignDictionaryEntry, SupportedLanguage } from '../../types/sign';
 import { Experimental3DAvatar } from '../avatar/Experimental3DAvatar';
+import { speechService } from '../../services/speechService';
+import { useSettingsStore } from '../../stores/useSettingsStore';
 
 interface SignDemonstrationPlayerProps {
   signs: SignDictionaryEntry[];
   unsupportedTokens?: string[];
   language?: SupportedLanguage;
   avatarVariant?: 'stylized' | 'mascot';
+  modeLabel?: string;
 }
 
 export const SignDemonstrationPlayer: React.FC<SignDemonstrationPlayerProps> = ({
@@ -24,14 +30,18 @@ export const SignDemonstrationPlayer: React.FC<SignDemonstrationPlayerProps> = (
   unsupportedTokens = [],
   language = 'en',
   avatarVariant = 'stylized',
+  modeLabel = 'ASL Sign Sequence',
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [isPlaying, setIsPlaying] = useState(true);
   const [showExperimentalAvatar, setShowExperimentalAvatar] = useState(true);
+  const [showYoutubeVideo, setShowYoutubeVideo] = useState(false);
+  const { speech } = useSettingsStore();
 
   useEffect(() => {
     setActiveIndex(0);
+    setShowYoutubeVideo(false);
   }, [signs]);
 
   useEffect(() => {
@@ -64,11 +74,31 @@ export const SignDemonstrationPlayer: React.FC<SignDemonstrationPlayerProps> = (
         <div className="flex items-center gap-2">
           <Film className="w-4 h-4 text-[var(--accent-primary)]" />
           <span className="text-sm font-semibold text-[var(--text-primary)]">
-            ASL Sign Sequence ({safeIndex + 1} / {signs.length})
+            {modeLabel} ({safeIndex + 1} / {signs.length})
           </span>
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              speechService.speak(
+                current.meanings[language] || current.meanings.en,
+                language,
+                {
+                  rate: speech.speechRate,
+                  volume: speech.volume,
+                  voiceURI: speech.selectedVoiceURI,
+                  fallbackEnglishText: `${current.meanings.en}. ${current.motionInstructions}`,
+                }
+              )
+            }
+            aria-label={`Speak ${current.gloss}`}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border bg-[var(--bg-secondary)] border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors"
+          >
+            <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>Speak</span>
+          </button>
           <button
             type="button"
             onClick={() => setShowExperimentalAvatar((v) => !v)}
@@ -124,6 +154,42 @@ export const SignDemonstrationPlayer: React.FC<SignDemonstrationPlayerProps> = (
               <span>• Source: {current.demonstrationSource}</span>
               <span>• License: {current.license}</span>
             </div>
+            {current.youtubeVideoId && (
+              <div className="pt-2 border-t border-[var(--border-color)]/60 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowYoutubeVideo((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/25 transition-colors"
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    <span>
+                      {showYoutubeVideo
+                        ? 'Hide @ISLRTC Video'
+                        : `Play @ISLRTC Video${current.youtubeTitle ? ` (${current.youtubeTitle})` : ''}`}
+                    </span>
+                  </button>
+                  <a
+                    href={`https://www.youtube.com/watch?v=${current.youtubeVideoId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                  >
+                    <span>Watch on @ISLRTC</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+                {showYoutubeVideo && (
+                  <iframe
+                    title={`ISLRTC YouTube video for ${current.gloss}`}
+                    src={`https://www.youtube-nocookie.com/embed/${current.youtubeVideoId}`}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="w-full aspect-video rounded-xl border border-[var(--border-color)] bg-black"
+                  />
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

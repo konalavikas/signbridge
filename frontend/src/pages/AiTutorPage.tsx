@@ -6,8 +6,11 @@ import {
   FolderOpen,
   HelpCircle,
   RotateCcw,
+  Search,
   Sparkles,
+  Square,
   Video,
+  Volume2,
 } from 'lucide-react';
 import { CATEGORY_LABELS, ASL_DICTIONARY } from '../data/aslDictionary';
 import {
@@ -21,10 +24,12 @@ import {
 } from '../data/islDriveLibrary';
 import { WebcamSignCanvas } from '../components/camera/WebcamSignCanvas';
 import { SignDemonstrationPlayer } from '../components/sign/SignDemonstrationPlayer';
+import { VoiceWaveform } from '../components/common/VoiceWaveform';
 import { computeDtwDistance, extractFrameFeatureVector } from '../services/ai/landmarkProcessor';
 import { buildSentenceFromTokens } from '../services/sentenceBuilder';
 import { indexedDbService } from '../services/indexedDbService';
-import type { FrameLandmarks, SignCategory } from '../types/sign';
+import { speechService } from '../services/speechService';
+import type { FrameLandmarks, SignCategory, SignDictionaryEntry } from '../types/sign';
 import { useSettingsStore } from '../stores/useSettingsStore';
 
 interface QuizQuestion {
@@ -100,8 +105,13 @@ export const AiTutorPage: React.FC = () => {
 
   // ISL track state
   const [islCategory, setIslCategory] = useState<'all' | 'alphabets' | 'greetings' | 'daily' | 'emergency'>('all');
+  const [islQuery, setIslQuery] = useState('');
   const [selectedIslId, setSelectedIslId] = useState<string>('isl-namaste');
   const [showDrivePreview, setShowDrivePreview] = useState(false);
+
+  // Speaking accessibility state
+  const [autoSpeakLessons, setAutoSpeakLessons] = useState(false);
+  const [speechNotice, setSpeechNotice] = useState<string | null>(null);
 
   // Quiz state
   const [quizIndex, setQuizIndex] = useState(0);
@@ -110,6 +120,30 @@ export const AiTutorPage: React.FC = () => {
   const [quizFinished, setQuizFinished] = useState(false);
 
   const bufferRef = useRef<number[][]>([]);
+
+  const speakAccessible = useCallback(
+    (text: string, fallbackEnglish?: string) => {
+      const res = speechService.speak(text, speech.language, {
+        rate: speech.speechRate,
+        volume: speech.volume,
+        voiceURI: speech.selectedVoiceURI,
+        fallbackEnglishText: fallbackEnglish || text,
+      });
+      setSpeechNotice(res.reason || `Speaking: "${text}"`);
+    },
+    [speech.language, speech.selectedVoiceURI, speech.speechRate, speech.volume]
+  );
+
+  const stopSpeaking = useCallback(() => {
+    speechService.stopSpeaking();
+    setSpeechNotice(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      speechService.stopSpeaking();
+    };
+  }, []);
 
   useEffect(() => {
     indexedDbService
@@ -139,16 +173,55 @@ export const AiTutorPage: React.FC = () => {
   }));
 
   const allIslLessons = [...ISL_CURRICULUM_TOPICS, ...islAlphabetItems];
-  const filteredIslLessons = allIslLessons.filter(
-    (item) => islCategory === 'all' || item.category === islCategory
-  );
+  const filteredIslLessons = allIslLessons.filter((item) => {
+    const matchesCat = islCategory === 'all' || item.category === islCategory;
+    const q = islQuery.trim().toLowerCase();
+    if (!q) return matchesCat;
+    return (
+      matchesCat &&
+      (item.title.toLowerCase().includes(q) ||
+        item.gloss.toLowerCase().includes(q) ||
+        item.driveLetter.toLowerCase() === q ||
+        item.meanings.en.toLowerCase().includes(q) ||
+        item.meanings.te.toLowerCase().includes(q) ||
+        item.meanings.hi.toLowerCase().includes(q))
+    );
+  });
   const currentIslLesson =
-    allIslLessons.find((item) => item.id === selectedIslId) ||
+    filteredIslLessons.find((item) => item.id === selectedIslId) ||
     filteredIslLessons[0] ||
     ISL_CURRICULUM_TOPICS[0];
   const currentIslDriveFolder = getIslDriveFolderForLetter(currentIslLesson.driveLetter);
-  const currentIslAvatarSign =
-    ASL_DICTIONARY.find((s) => s.gloss === currentIslLesson.gloss) || ASL_DICTIONARY[0];
+  const matchingAslPoseRef =
+    currentIslLesson.category === 'alphabets'
+      ? ASL_DICTIONARY.find((s) => s.gloss === currentIslLesson.driveLetter)
+      : ASL_DICTIONARY.find((s) => s.gloss === currentIslLesson.gloss);
+  const currentIslAvatarSign: SignDictionaryEntry = {
+    id: currentIslLesson.id,
+    gloss:
+      currentIslLesson.category === 'alphabets'
+        ? `LETTER ${currentIslLesson.driveLetter}`
+        : currentIslLesson.gloss,
+    meanings: currentIslLesson.meanings,
+    category:
+      currentIslLesson.category === 'grammar' || currentIslLesson.category === 'daily'
+        ? 'everyday'
+        : currentIslLesson.category,
+    twoHanded: currentIslLesson.category === 'alphabets' || Boolean(matchingAslPoseRef?.twoHanded),
+    isDynamic: Boolean(matchingAslPoseRef?.isDynamic),
+    motionInstructions: currentIslLesson.guidance,
+    demonstrationSource: `Indian Sign Language (ISL) Drive Library — Folder ${currentIslLesson.driveLetter}`,
+    license: 'ISL Educational Reference',
+    reviewStatus: 'community-draft',
+    modelCompatibility: 'calibrated-only',
+    regionalVariations: ['Indian Sign Language (Regional Variations Apply)'],
+    avatarPoseKey:
+      currentIslLesson.category === 'alphabets'
+        ? `alpha_${currentIslLesson.driveLetter.toLowerCase()}`
+        : matchingAslPoseRef?.avatarPoseKey || 'idle',
+    youtubeVideoId: 'youtubeVideoId' in currentIslLesson ? currentIslLesson.youtubeVideoId : undefined,
+    youtubeTitle: 'youtubeTitle' in currentIslLesson ? currentIslLesson.youtubeTitle : undefined,
+  };
 
   const activePracticeGloss =
     signLanguage === 'isl' ? currentIslLesson.gloss : currentSign.gloss;
@@ -340,8 +413,39 @@ export const AiTutorPage: React.FC = () => {
               {signLanguage === 'isl' ? allIslLessons.length : ASL_DICTIONARY.length} practiced
             </span>
           </div>
+
+          <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs font-medium text-[var(--text-primary)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoSpeakLessons}
+              onChange={(e) => setAutoSpeakLessons(e.target.checked)}
+            />
+            <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>Auto-Speak</span>
+          </label>
         </div>
       </div>
+
+      {speechNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="glass-card px-4 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--text-primary)]"
+        >
+          <div className="flex items-center gap-2.5">
+            <VoiceWaveform active label="Audio Guide" />
+            <span>{speechNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={stopSpeaking}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent-primary)] text-xs font-semibold"
+          >
+            <Square className="w-3 h-3 text-[var(--accent-primary)]" />
+            <span>Stop Audio</span>
+          </button>
+        </div>
+      )}
 
       {academyTab === 'lessons' && signLanguage === 'isl' && (
         <>
@@ -373,36 +477,61 @@ export const AiTutorPage: React.FC = () => {
           </div>
 
           <div className="grid lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-4 glass-card rounded-2xl p-4 space-y-2 max-h-[580px] overflow-y-auto">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)] px-1">
-                ISL Lessons &amp; Video Folders ({filteredIslLessons.length})
-              </h2>
-              {filteredIslLessons.map((item) => {
-                const done = completedIds.includes(item.id);
-                const selected = currentIslLesson.id === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedIslId(item.id);
-                      setPracticeScore(null);
-                      bufferRef.current = [];
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs transition-all ${
-                      selected
-                        ? 'btn-gold-primary'
-                        : 'bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <div>
-                      <div className="font-semibold">{item.title}</div>
-                      <div className="opacity-80">{item.meanings[speech.language]}</div>
-                    </div>
-                    {done && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
-                  </button>
-                );
-              })}
+            <div className="lg:col-span-4 glass-card rounded-2xl p-4 space-y-3 max-h-[580px] overflow-y-auto">
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)] px-1">
+                  ISL Lessons &amp; Video Folders ({filteredIslLessons.length})
+                </h2>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[var(--text-secondary)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={islQuery}
+                    onChange={(e) => setIslQuery(e.target.value)}
+                    placeholder="Search ISL signs or letters (A–Z)..."
+                    aria-label="Search ISL lessons and video folders"
+                    className="w-full pl-8 pr-3 py-2 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] focus:border-[var(--accent-primary)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 outline-none"
+                  />
+                </div>
+              </div>
+              {filteredIslLessons.length === 0 ? (
+                <p className="text-xs text-[var(--text-secondary)] px-1 py-4 text-center">
+                  No ISL lessons or video folders match &ldquo;{islQuery}&rdquo;.
+                </p>
+              ) : (
+                filteredIslLessons.map((item) => {
+                  const done = completedIds.includes(item.id);
+                  const selected = currentIslLesson.id === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedIslId(item.id);
+                        setPracticeScore(null);
+                        bufferRef.current = [];
+                        if (autoSpeakLessons) {
+                          speakAccessible(
+                            item.meanings[speech.language],
+                            `${item.title}. ${item.meanings.en}`
+                          );
+                        }
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs transition-all ${
+                        selected
+                          ? 'btn-gold-primary'
+                          : 'bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] border border-[var(--border-color)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <div>
+                        <div className="font-semibold">{item.title}</div>
+                        <div className="opacity-80">{item.meanings[speech.language]}</div>
+                      </div>
+                      {done && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
+                    </button>
+                  );
+                })
+              )}
             </div>
 
             <div className="lg:col-span-8 space-y-6">
@@ -424,27 +553,55 @@ export const AiTutorPage: React.FC = () => {
                     </p>
                   </div>
 
-                  {currentIslDriveFolder && (
-                    <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        speakAccessible(
+                          `${currentIslLesson.meanings[speech.language]}. ${currentIslLesson.guidance}`,
+                          `${currentIslLesson.title}. ${currentIslLesson.meanings.en}. ${currentIslLesson.guidance}`
+                        )
+                      }
+                      aria-label={`Read aloud ISL lesson ${currentIslLesson.title}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--accent-primary)]/45 bg-[var(--bg-secondary)] text-[var(--text-primary)] text-xs font-semibold hover:border-[var(--accent-primary)]"
+                    >
+                      <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                      <span>Read Lesson Aloud</span>
+                    </button>
+                    {'youtubeVideoId' in currentIslLesson && currentIslLesson.youtubeVideoId && (
                       <a
-                        href={currentIslDriveFolder.link}
+                        href={`https://www.youtube.com/watch?v=${currentIslLesson.youtubeVideoId}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="btn-gold-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] text-xs font-semibold hover:bg-[var(--accent-primary)]/25"
                       >
-                        <FolderOpen className="w-3.5 h-3.5" />
-                        Open ISL Folder {currentIslDriveFolder.folderName}
+                        <Video className="w-3.5 h-3.5" />
+                        <span>@ISLRTC YouTube</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
-                      <button
-                        type="button"
-                        onClick={() => setShowDrivePreview((v) => !v)}
-                        className="px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-primary)] text-xs font-semibold hover:border-[var(--accent-primary)]"
-                      >
-                        {showDrivePreview ? 'Hide Video Preview' : 'Preview Drive Videos'}
-                      </button>
-                    </div>
-                  )}
+                    )}
+                    {currentIslDriveFolder && (
+                      <>
+                        <a
+                          href={currentIslDriveFolder.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-gold-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5" />
+                          Open ISL Folder {currentIslDriveFolder.folderName}
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setShowDrivePreview((v) => !v)}
+                          className="px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-primary)] text-xs font-semibold hover:border-[var(--accent-primary)]"
+                        >
+                          {showDrivePreview ? 'Hide Video Preview' : 'Preview Drive Videos'}
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 <p className="text-sm text-[var(--text-primary)] leading-relaxed">
@@ -468,6 +625,11 @@ export const AiTutorPage: React.FC = () => {
                 signs={[currentIslAvatarSign]}
                 language={speech.language}
                 avatarVariant="mascot"
+                modeLabel={
+                  currentIslLesson.category === 'alphabets'
+                    ? `ISL Folder ${currentIslLesson.driveLetter} • 3D Letter Posture`
+                    : 'ISL 3D Sign Posture Reference'
+                }
               />
 
               <div className="glass-card rounded-2xl p-5 space-y-4">
@@ -494,11 +656,22 @@ export const AiTutorPage: React.FC = () => {
                 <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[var(--text-secondary)]">Practice Feedback</span>
-                    {practiceScore !== null && (
-                      <span className="font-semibold text-[var(--accent-primary)]">
-                        DTW Similarity: {practiceScore}%
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {practiceScore !== null && (
+                        <span className="font-semibold text-[var(--accent-primary)]">
+                          DTW Similarity: {practiceScore}%
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => speakAccessible(feedback)}
+                        aria-label="Speak practice feedback"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[11px] font-medium text-[var(--text-primary)]"
+                      >
+                        <Volume2 className="w-3 h-3 text-[var(--accent-primary)]" />
+                        <span>Speak Feedback</span>
+                      </button>
+                    </div>
                   </div>
                   <p className="text-sm text-[var(--text-primary)]">{feedback}</p>
                   <p className="text-[11px] text-[var(--text-secondary)]">
@@ -545,6 +718,12 @@ export const AiTutorPage: React.FC = () => {
                       setSelectedId(item.id);
                       setPracticeScore(null);
                       bufferRef.current = [];
+                      if (autoSpeakLessons) {
+                        speakAccessible(
+                          item.meanings[speech.language],
+                          `${item.gloss}. ${item.meanings.en}`
+                        );
+                      }
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs transition-all ${
                       currentSign.id === item.id
@@ -593,11 +772,22 @@ export const AiTutorPage: React.FC = () => {
                 <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[var(--text-secondary)]">Practice Feedback</span>
-                    {practiceScore !== null && (
-                      <span className="font-semibold text-[var(--accent-primary)]">
-                        DTW Similarity: {practiceScore}%
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {practiceScore !== null && (
+                        <span className="font-semibold text-[var(--accent-primary)]">
+                          DTW Similarity: {practiceScore}%
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => speakAccessible(feedback)}
+                        aria-label="Speak practice feedback"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[11px] font-medium text-[var(--text-primary)]"
+                      >
+                        <Volume2 className="w-3 h-3 text-[var(--accent-primary)]" />
+                        <span>Speak Feedback</span>
+                      </button>
+                    </div>
                   </div>
                   <p className="text-sm text-[var(--text-primary)]">{feedback}</p>
                   <p className="text-[11px] text-[var(--text-secondary)]">
@@ -647,13 +837,34 @@ export const AiTutorPage: React.FC = () => {
                 {signLanguage === 'isl' ? 'ISL Gloss Sequence' : 'ASL Gloss Sequence'}:{' '}
                 {(signLanguage === 'isl' ? activeIslSentence.tokens : activeSentenceModule.tokens).join(' → ')}
               </div>
-              <div className="text-sm text-[var(--text-secondary)]">
-                Meaning ({speech.language.toUpperCase()}):{' '}
-                <strong className="text-[var(--text-primary)]">
-                  {signLanguage === 'isl'
-                    ? activeIslSentence.translations[speech.language]
-                    : constructedExample.translations[speech.language]}
-                </strong>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-sm text-[var(--text-secondary)]">
+                  Meaning ({speech.language.toUpperCase()}):{' '}
+                  <strong className="text-[var(--text-primary)]">
+                    {signLanguage === 'isl'
+                      ? activeIslSentence.translations[speech.language]
+                      : constructedExample.translations[speech.language]}
+                  </strong>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const text =
+                      signLanguage === 'isl'
+                        ? activeIslSentence.translations[speech.language]
+                        : constructedExample.translations[speech.language];
+                    const enFallback =
+                      signLanguage === 'isl'
+                        ? activeIslSentence.translations.en
+                        : constructedExample.translations.en;
+                    speakAccessible(text, enFallback);
+                  }}
+                  aria-label="Speak example sentence"
+                  className="btn-gold-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>Speak Sentence</span>
+                </button>
               </div>
               {signLanguage === 'isl' && (
                 <div className="pt-1 space-y-2">
@@ -716,7 +927,23 @@ export const AiTutorPage: React.FC = () => {
                 <span>Score: {quizCorrectCount}</span>
               </div>
 
-              <h2 className="text-lg font-bold text-[var(--text-primary)]">{currentQuestion.prompt}</h2>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <h2 className="text-lg font-bold text-[var(--text-primary)]">{currentQuestion.prompt}</h2>
+                <button
+                  type="button"
+                  onClick={() =>
+                    speakAccessible(
+                      `${currentQuestion.prompt}. Options: ${currentQuestion.options.join('. ')}`,
+                      `${currentQuestion.prompt}. Options: ${currentQuestion.options.join('. ')}`
+                    )
+                  }
+                  aria-label="Read quiz question aloud"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent-primary)] text-xs font-semibold text-[var(--text-primary)] shrink-0"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <span>Read Question</span>
+                </button>
+              </div>
 
               {quizSign && (
                 <SignDemonstrationPlayer
@@ -765,7 +992,15 @@ export const AiTutorPage: React.FC = () => {
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
-                  <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => speakAccessible(currentQuestion.explanation)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-xs font-semibold text-[var(--text-primary)]"
+                    >
+                      <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                      <span>Read Explanation</span>
+                    </button>
                     <button
                       type="button"
                       onClick={handleNextQuiz}

@@ -5,6 +5,7 @@ export type ParticipantRole = 'deaf_signer' | 'hearing_speaker';
 export interface ConversationMessage {
   id: string;
   sender: ParticipantRole;
+  senderName?: string;
   timestamp: number;
   rawSigns?: string[];
   originalText: string;

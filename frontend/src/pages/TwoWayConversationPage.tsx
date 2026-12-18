@@ -1,12 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
+  Check,
+  Copy,
   ExternalLink,
   FolderOpen,
+  LogOut,
   Mic,
   MicOff,
+  PlusCircle,
   Radio,
   Send,
+  Smartphone,
   Trash2,
+  UserPlus,
+  Users,
   Volume2,
   WifiOff,
 } from 'lucide-react';
@@ -26,7 +34,32 @@ import { ASL_DICTIONARY } from '../data/aslDictionary';
 import { getIslDriveFoldersForText } from '../data/islDriveLibrary';
 import type { FrameLandmarks, SignDictionaryEntry } from '../types/sign';
 
+interface RoomMember {
+  name: string;
+  role: string;
+}
+
+const ROOM_CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+function generateLocalRoomCode(): string {
+  let code = 'SB-';
+  for (let i = 0; i < 6; i++) {
+    code += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
+  }
+  return code;
+}
+
+function normalizeRoomCodeInput(raw: string): string {
+  return raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'SIGNBRIDGE-ROOM-1';
+}
+
 export const TwoWayConversationPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const initialRoomParam = searchParams.get('room');
+  const initialRoleParam = searchParams.get('role');
+  const resolvedInitialRole: 'both' | 'deaf' | 'hearing' =
+    initialRoleParam === 'deaf' || initialRoleParam === 'hearing' ? initialRoleParam : 'both';
+
   const { recognition, setRecognition, addToken, clearSentence, sentenceResult } =
     useTranslatorStore();
   const { messages, addMessage, clearMessages } = useConversationStore();
@@ -46,9 +79,20 @@ export const TwoWayConversationPage: React.FC = () => {
   const [activeReplaySigns, setActiveReplaySigns] = useState<SignDictionaryEntry[]>([]);
   const [activeUnsupported, setActiveUnsupported] = useState<string[]>([]);
   const [recognitionMode, setRecognitionMode] = useState<'words' | 'asl-alphabets' | 'asl-numbers'>('words');
-  const [roomId, setRoomId] = useState('signbridge-room-1');
+  const [roomId, setRoomId] = useState(
+    initialRoomParam ? normalizeRoomCodeInput(initialRoomParam) : 'SB-ROOM1'
+  );
+  const [displayName, setDisplayName] = useState('');
+  const [deviceRole, setDeviceRole] = useState<'both' | 'deaf' | 'hearing'>(resolvedInitialRole);
   const [wsConnected, setWsConnected] = useState(false);
+  const [wsParticipants, setWsParticipants] = useState<number>(0);
+  const [wsMembers, setWsMembers] = useState<RoomMember[]>([]);
+  const [wsError, setWsError] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [codeCopied, setCodeCopied] = useState(false);
+  const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
+  const autoJoinedRef = useRef(false);
   const clientIdRef = useRef(`client-${Math.random().toString(36).slice(2, 10)}`);
 
   useEffect(() => {
@@ -57,73 +101,182 @@ export const TwoWayConversationPage: React.FC = () => {
       .getAllCalibrationSamples()
       .then((samples) => recognitionPipeline.updateCalibratedSamples(samples))
       .catch(() => {});
+  }, [signLanguage]);
+
+  useEffect(() => {
     return () => {
       wsRef.current?.close();
     };
-  }, [signLanguage]);
+  }, []);
+
+  const connectToRoom = useCallback(
+    (targetRoom: string, explicitName?: string, explicitRole?: 'both' | 'deaf' | 'hearing') => {
+      const cleanRoom = normalizeRoomCodeInput(targetRoom);
+      setRoomId(cleanRoom);
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+      setWsError(null);
+
+      const activeName = (explicitName ?? displayName).trim() || 'Guest';
+      const activeRole = explicitRole ?? deviceRole;
+      const query = `?name=${encodeURIComponent(activeName)}&role=${encodeURIComponent(activeRole)}`;
+      const configuredApi = import.meta.env.VITE_API_BASE_URL;
+      const wsUrl = configuredApi
+        ? `${configuredApi.replace(/^http/, 'ws')}/ws/conversation/${cleanRoom}${query}`
+        : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws/conversation/${cleanRoom}${query}`;
+
+      const socket = new WebSocket(wsUrl);
+
+      socket.onopen = () => {
+        setWsConnected(true);
+        setWsError(null);
+      };
+      socket.onclose = () => {
+        setWsConnected(false);
+        setWsParticipants(0);
+        setWsMembers([]);
+        wsRef.current = null;
+      };
+      socket.onerror = () => {
+        setWsConnected(false);
+        setWsError('Could not connect to live sync server. Make sure the SignBridge backend is running.');
+      };
+      socket.onmessage = async (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === 'room_status' && typeof data.participants === 'number') {
+            setWsParticipants(data.participants);
+            if (Array.isArray(data.members)) {
+              setWsMembers(data.members);
+            }
+            return;
+          }
+          if (data.clientId === clientIdRef.current) return;
+          if (data.sender === 'deaf_signer' && data.originalText) {
+            const spokenText =
+              data.translatedText?.[speech.language] || data.originalText;
+            speechService.speak(spokenText, speech.language, {
+              rate: speech.speechRate,
+              volume: speech.volume,
+              voiceURI: speech.selectedVoiceURI,
+              fallbackEnglishText: data.originalText,
+            });
+            await addMessage({
+              sender: 'deaf_signer',
+              senderName: typeof data.senderName === 'string' ? data.senderName : undefined,
+              rawSigns: Array.isArray(data.rawSigns) ? data.rawSigns : [],
+              originalText: data.originalText,
+              translatedText: data.translatedText || {
+                en: data.originalText,
+                te: data.originalText,
+                hi: data.originalText,
+              },
+              selectedLanguage: data.selectedLanguage || speech.language,
+              confirmed: true,
+            });
+          } else if (data.sender === 'hearing_speaker' && data.originalText) {
+            const reverse = translateTextToAsl(data.originalText);
+            setLastHearingReply(data.originalText);
+            setActiveReplaySigns(reverse.matchedSigns);
+            setActiveUnsupported(reverse.unsupportedTokens);
+            await addMessage({
+              sender: 'hearing_speaker',
+              senderName: typeof data.senderName === 'string' ? data.senderName : undefined,
+              originalText: data.originalText,
+              translatedText: data.translatedText || {
+                en: data.originalText,
+                te: data.originalText,
+                hi: data.originalText,
+              },
+              selectedLanguage: data.selectedLanguage || speech.language,
+              matchedSignIds: reverse.matchedSigns.map((s) => s.id),
+              unsupportedTokens: reverse.unsupportedTokens,
+              confirmed: true,
+            });
+          }
+        } catch {
+          // Ignore malformed non-JSON frames
+        }
+      };
+
+      wsRef.current = socket;
+    },
+    [addMessage, deviceRole, displayName, speech.language, speech.selectedVoiceURI, speech.speechRate, speech.volume]
+  );
+
+  useEffect(() => {
+    if (initialRoomParam && !autoJoinedRef.current) {
+      autoJoinedRef.current = true;
+      connectToRoom(initialRoomParam);
+    }
+  }, [connectToRoom, initialRoomParam]);
+
+  useEffect(() => {
+    if (wsConnected && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(
+        JSON.stringify({
+          type: 'update_profile',
+          name: displayName.trim() || 'Guest',
+          role: deviceRole,
+        })
+      );
+    }
+  }, [deviceRole, displayName, wsConnected]);
+
+  const handleCreateRoom = async () => {
+    setIsCreatingRoom(true);
+    let generated = '';
+    try {
+      const configuredApi = import.meta.env.VITE_API_BASE_URL || '';
+      const res = await fetch(`${configuredApi}/api/rooms`, { method: 'POST' });
+      if (res.ok) {
+        const json = (await res.json()) as { room_code?: string };
+        if (json.room_code) generated = json.room_code;
+      }
+    } catch {
+      // Fallback cleanly to local generated code
+    }
+    const finalCode = normalizeRoomCodeInput(generated || generateLocalRoomCode());
+    setIsCreatingRoom(false);
+    connectToRoom(finalCode);
+  };
 
   const toggleWebSocketRoom = useCallback(() => {
     if (wsRef.current && wsConnected) {
       wsRef.current.close();
       wsRef.current = null;
       setWsConnected(false);
+      setWsParticipants(0);
+      setWsMembers([]);
       return;
     }
+    connectToRoom(roomId);
+  }, [connectToRoom, roomId, wsConnected]);
 
-    const cleanRoom = roomId.trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'signbridge-room-1';
-    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
-    const wsBase = apiBase.replace(/^http/, 'ws');
-    const socket = new WebSocket(`${wsBase}/ws/conversation/${cleanRoom}`);
+  const handleCopyRoomCode = async () => {
+    const cleanRoom = normalizeRoomCodeInput(roomId);
+    try {
+      await navigator.clipboard?.writeText(cleanRoom);
+      setCodeCopied(true);
+      window.setTimeout(() => setCodeCopied(false), 2000);
+    } catch {
+      setWsError(`Share this room code: ${cleanRoom}`);
+    }
+  };
 
-    socket.onopen = () => setWsConnected(true);
-    socket.onclose = () => {
-      setWsConnected(false);
-      wsRef.current = null;
-    };
-    socket.onerror = () => setWsConnected(false);
-    socket.onmessage = async (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.clientId === clientIdRef.current) return;
-        if (data.sender === 'deaf_signer' && data.originalText) {
-          await addMessage({
-            sender: 'deaf_signer',
-            rawSigns: Array.isArray(data.rawSigns) ? data.rawSigns : [],
-            originalText: data.originalText,
-            translatedText: data.translatedText || {
-              en: data.originalText,
-              te: data.originalText,
-              hi: data.originalText,
-            },
-            selectedLanguage: data.selectedLanguage || speech.language,
-            confirmed: true,
-          });
-        } else if (data.sender === 'hearing_speaker' && data.originalText) {
-          const reverse = translateTextToAsl(data.originalText);
-          setLastHearingReply(data.originalText);
-          setActiveReplaySigns(reverse.matchedSigns);
-          setActiveUnsupported(reverse.unsupportedTokens);
-          await addMessage({
-            sender: 'hearing_speaker',
-            originalText: data.originalText,
-            translatedText: data.translatedText || {
-              en: data.originalText,
-              te: data.originalText,
-              hi: data.originalText,
-            },
-            selectedLanguage: data.selectedLanguage || speech.language,
-            matchedSignIds: reverse.matchedSigns.map((s) => s.id),
-            unsupportedTokens: reverse.unsupportedTokens,
-            confirmed: true,
-          });
-        }
-      } catch {
-        // Ignore malformed non-JSON frames
-      }
-    };
-
-    wsRef.current = socket;
-  }, [addMessage, roomId, speech.language, wsConnected]);
+  const handleCopyInviteLink = async () => {
+    const cleanRoom = normalizeRoomCodeInput(roomId);
+    const inviteUrl = `${window.location.origin}/conversation?room=${encodeURIComponent(cleanRoom)}`;
+    try {
+      await navigator.clipboard?.writeText(inviteUrl);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      setWsError(`Share this link to join room ${cleanRoom}: ${inviteUrl}`);
+    }
+  };
 
   const handleFrameLandmarks = useCallback(
     async (frame: FrameLandmarks | null, fps: number) => {
@@ -168,6 +321,7 @@ export const TwoWayConversationPage: React.FC = () => {
   );
 
   const handleDeafConfirmSend = async (confirmedText: string, tokens: string[]) => {
+    const senderName = displayName.trim() || undefined;
     const translatedText = {
       en: confirmedText,
       te: sentenceResult.translations.te || confirmedText,
@@ -175,6 +329,7 @@ export const TwoWayConversationPage: React.FC = () => {
     };
     await addMessage({
       sender: 'deaf_signer',
+      senderName,
       rawSigns: tokens,
       originalText: confirmedText,
       translatedText,
@@ -186,6 +341,7 @@ export const TwoWayConversationPage: React.FC = () => {
         JSON.stringify({
           clientId: clientIdRef.current,
           sender: 'deaf_signer',
+          senderName: senderName || 'Deaf Signer',
           rawSigns: tokens,
           originalText: confirmedText,
           translatedText,
@@ -201,6 +357,7 @@ export const TwoWayConversationPage: React.FC = () => {
     const text = hearingInput.trim();
     if (!text) return;
 
+    const senderName = displayName.trim() || undefined;
     const reverse = translateTextToAsl(text);
     setLastHearingReply(text);
     setActiveReplaySigns(reverse.matchedSigns);
@@ -209,6 +366,7 @@ export const TwoWayConversationPage: React.FC = () => {
     const translatedText = { en: text, te: text, hi: text };
     await addMessage({
       sender: 'hearing_speaker',
+      senderName,
       originalText: text,
       translatedText,
       selectedLanguage: speech.language,
@@ -221,6 +379,7 @@ export const TwoWayConversationPage: React.FC = () => {
         JSON.stringify({
           clientId: clientIdRef.current,
           sender: 'hearing_speaker',
+          senderName: senderName || 'Hearing Speaker',
           originalText: text,
           translatedText,
           selectedLanguage: speech.language,
@@ -330,27 +489,33 @@ export const TwoWayConversationPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs">
-            <input
-              type="text"
-              value={roomId}
-              onChange={(e) => setRoomId(e.target.value)}
-              disabled={wsConnected}
-              aria-label="Live WebSocket room ID"
-              className="w-32 bg-transparent text-[var(--text-primary)] outline-none disabled:opacity-60"
-            />
-            <button
-              type="button"
-              onClick={toggleWebSocketRoom}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition-all ${
-                wsConnected
-                  ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/40'
-                  : 'btn-gold-primary'
-              }`}
-            >
-              {wsConnected ? <Radio className="w-3.5 h-3.5 animate-pulse" /> : <WifiOff className="w-3.5 h-3.5" />}
-              {wsConnected ? 'Live Sync On' : 'Connect WS'}
-            </button>
+          <div
+            role="group"
+            aria-label="Device role view"
+            className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-0.5 text-xs"
+          >
+            <Smartphone className="w-3.5 h-3.5 text-[var(--accent-primary)] ml-2 mr-0.5" />
+            {(
+              [
+                ['both', 'Split View'],
+                ['deaf', 'Deaf Device'],
+                ['hearing', 'Hearing Device'],
+              ] as const
+            ).map(([roleKey, label]) => (
+              <button
+                key={roleKey}
+                type="button"
+                onClick={() => setDeviceRole(roleKey)}
+                aria-pressed={deviceRole === roleKey}
+                className={`px-2.5 py-1.5 rounded-lg font-medium transition-all ${
+                  deviceRole === roleKey
+                    ? 'btn-gold-primary'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)] cursor-pointer">
@@ -364,10 +529,145 @@ export const TwoWayConversationPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Split Screen */}
-      <div className="grid lg:grid-cols-2 gap-6 items-start">
+      {/* Multi-User Live Room Lobby: Create Room Code or Join Existing Code */}
+      <section aria-label="Live Conversation Room Lobby" className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCreateRoom}
+              disabled={isCreatingRoom}
+              className="btn-gold-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>{isCreatingRoom ? 'Creating...' : 'Create Room & Generate Code'}</span>
+            </button>
+
+            <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs">
+              <UserPlus className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <input
+                type="text"
+                value={roomId}
+                onChange={(e) => setRoomId(e.target.value.toUpperCase())}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !wsConnected) {
+                    e.preventDefault();
+                    connectToRoom(roomId);
+                  }
+                }}
+                disabled={wsConnected}
+                placeholder="Enter code (e.g. SB-7K4M92)"
+                aria-label="Live WebSocket room ID"
+                className="w-40 sm:w-44 bg-transparent font-mono uppercase text-[var(--text-primary)] placeholder:normal-case placeholder:font-sans placeholder:text-[var(--text-secondary)]/60 outline-none disabled:opacity-60"
+              />
+              <button
+                type="button"
+                onClick={toggleWebSocketRoom}
+                className={`inline-flex items-center gap-1 rounded-lg px-3 py-1 font-semibold transition-all ${
+                  wsConnected
+                    ? 'bg-rose-500/15 text-rose-400 border border-rose-500/35 hover:bg-rose-500/25'
+                    : 'bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] border border-[var(--accent-primary)]/45 hover:bg-[var(--accent-primary)]/30'
+                }`}
+              >
+                {wsConnected ? <LogOut className="w-3.5 h-3.5" /> : <Radio className="w-3.5 h-3.5" />}
+                <span>{wsConnected ? 'Leave Room' : 'Join Room'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <input
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="Your name (optional)"
+              aria-label="Your participant name"
+              className="w-40 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 outline-none focus:border-[var(--accent-primary)]"
+            />
+            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)]">
+              {wsConnected ? (
+                <>
+                  <Radio className="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
+                  <strong className="text-emerald-500">{wsParticipants || 1} online</strong>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-3.5 h-3.5" />
+                  <span>Offline / Single-Device</span>
+                </>
+              )}
+            </span>
+          </div>
+        </div>
+
+        {(wsConnected || wsError) && (
+          <div
+            role="status"
+            className={`rounded-xl border px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 ${
+              wsError
+                ? 'bg-rose-500/10 border-rose-500/35 text-rose-400'
+                : 'bg-emerald-500/10 border-emerald-500/35 text-emerald-500'
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <Users className="w-4 h-4 shrink-0" />
+              {wsError ? (
+                <span>{wsError}</span>
+              ) : (
+                <>
+                  <span>
+                    Room Code: <strong className="font-mono tracking-wider text-sm">{normalizeRoomCodeInput(roomId)}</strong>
+                  </span>
+                  <span className="text-[var(--text-secondary)]">
+                    • {wsParticipants >= 2 ? `${wsParticipants} users connected in live chat` : 'Share this code or link so 2+ users can join'}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {wsConnected && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleCopyRoomCode}
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-semibold"
+                >
+                  {codeCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-[var(--accent-primary)]" />}
+                  <span>{codeCopied ? 'Code Copied!' : 'Copy Code'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyInviteLink}
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-semibold"
+                >
+                  {linkCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <ExternalLink className="w-3.5 h-3.5 text-[var(--accent-primary)]" />}
+                  <span>{linkCopied ? 'Link Copied!' : 'Copy Join Link'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {wsConnected && wsMembers.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+            <span className="font-semibold">Joined Participants:</span>
+            {wsMembers.map((member, idx) => (
+              <span
+                key={`${member.name}-${idx}`}
+                className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]"
+              >
+                {member.name} ({member.role === 'deaf' ? 'Deaf' : member.role === 'hearing' ? 'Hearing' : 'Split'})
+              </span>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Split Screen / Single-Device Role Focus */}
+      <div className={`grid gap-6 items-start ${deviceRole === 'both' ? 'lg:grid-cols-2' : 'lg:grid-cols-1'}`}>
         {/* Deaf Signer's Side */}
-        <section aria-label="Deaf Signer Workspace" className="space-y-4">
+        {deviceRole !== 'hearing' && (
+          <section aria-label="Deaf Signer Workspace" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] text-xs font-semibold inline-block">
               Deaf Signer&apos;s Side ({signLanguage === 'isl' ? 'ISL / Sign → Speech' : 'ASL → Speech'})
@@ -421,17 +721,20 @@ export const TwoWayConversationPage: React.FC = () => {
           <RecognitionStatusPanel recognition={recognition} onAcceptToken={addToken} />
           <SentenceBuilderPanel onConfirmAndSend={handleDeafConfirmSend} />
         </section>
+        )}
 
-        {/* Hearing Person's Side */}
+        {/* Hearing Person's Side / Incoming Sign Reply */}
         <section aria-label="Hearing Person Workspace" className="space-y-4">
-          <div className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-500 text-xs font-semibold inline-block">
-            Hearing Person&apos;s Side ({signLanguage === 'isl' ? 'Speech / Text → ISL' : 'Speech / Text → ASL'})
-          </div>
+          {deviceRole !== 'deaf' && (
+            <>
+              <div className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-500 text-xs font-semibold inline-block">
+                Hearing Person&apos;s Side ({signLanguage === 'isl' ? 'Speech / Text → ISL' : 'Speech / Text → ASL'})
+              </div>
 
-          <form
-            onSubmit={handleHearingSend}
-            className="glass-card rounded-2xl p-5 space-y-4"
-          >
+              <form
+                onSubmit={handleHearingSend}
+                className="glass-card rounded-2xl p-5 space-y-4"
+              >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <h2 className="font-semibold text-base text-[var(--text-primary)]">Speak or Type Reply</h2>
@@ -463,12 +766,34 @@ export const TwoWayConversationPage: React.FC = () => {
               onChange={(e) => setHearingInput(e.target.value)}
               placeholder={
                 signLanguage === 'isl'
-                  ? "Type or dictate an ISL message (e.g., 'Hello, please help, water')"
-                  : "Type or dictate a message (e.g., 'Hello, please wait, water is here')"
+                  ? "Type or dictate an ISL message (e.g., 'How are you doing?', 'Good morning, tea please')"
+                  : "Type or dictate a message (e.g., 'How are you doing?', 'Hello, please wait, water is here')"
               }
               aria-label="Hearing person reply message"
               className="w-full rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70"
             />
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-[var(--text-secondary)] mr-1">
+                Quick phrases:
+              </span>
+              {[
+                'How are you doing?',
+                'I am fine, thank you',
+                'Good morning, please come',
+                'What are you doing?',
+                'Tea or water please',
+              ].map((phrase) => (
+                <button
+                  key={phrase}
+                  type="button"
+                  onClick={() => setHearingInput(phrase)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[var(--accent-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                >
+                  {phrase}
+                </button>
+              ))}
+            </div>
 
             <button
               type="submit"
@@ -481,6 +806,14 @@ export const TwoWayConversationPage: React.FC = () => {
               </span>
             </button>
           </form>
+            </>
+          )}
+
+          {deviceRole === 'deaf' && (
+            <div className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-500 text-xs font-semibold inline-block">
+              Incoming Hearing Replies (Live Sign Replay)
+            </div>
+          )}
 
           {signLanguage === 'isl' && activeIslFolders.length > 0 && (
             <div className="glass-card rounded-2xl p-4 space-y-2.5">
@@ -555,6 +888,7 @@ export const TwoWayConversationPage: React.FC = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)] mb-1.5">
                   <span className="font-semibold text-[var(--text-primary)]">
+                    {msg.senderName ? `${msg.senderName} • ` : ''}
                     {msg.sender === 'deaf_signer' ? 'Deaf Signer' : 'Hearing Speaker'}
                   </span>
                   <span>{new Date(msg.timestamp).toLocaleTimeString()}</span>

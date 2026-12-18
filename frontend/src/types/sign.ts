@@ -18,6 +18,7 @@ export type SignCategory =
   | 'numbers'
   | 'greetings'
   | 'everyday'
+  | 'objects'
   | 'food_water'
   | 'education'
   | 'transportation'
@@ -87,6 +88,8 @@ export interface SignDictionaryEntry {
   motionInstructions: string;
   demonstrationSource: string;
   videoUrl?: string;
+  youtubeVideoId?: string;
+  youtubeTitle?: string;
   license: string;
   reviewStatus: 'educator-reviewed' | 'community-draft' | 'unverified';
   modelCompatibility: 'supported' | 'calibrated-only' | 'dictionary-only';

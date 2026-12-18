@@ -535,6 +535,24 @@ describe('HeroCalibration and SectionTransition animations', () => {
     expect(screen.getByText('ISL Learning Academy')).toBeInTheDocument();
     expect(screen.getByText('ASL Learning Academy')).toBeInTheDocument();
     expect(screen.getByText(/ISL A–Z Video Folders \(26\)/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(/ISL A–Z Video Folders \(26\)/i));
+    fireEvent.click(screen.getByRole('button', { name: /^ISL Letter A/i }));
+    expect(screen.getByText('LETTER A')).toBeInTheDocument();
+    expect(screen.getByText('Pose: alpha_a')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^ISL Letter C/i }));
+    expect(screen.getByText('LETTER C')).toBeInTheDocument();
+    expect(screen.getByText('Pose: alpha_c')).toBeInTheDocument();
+
+    expect(screen.getByText('Auto-Speak')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Read aloud ISL lesson/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Speak practice feedback/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Speak LETTER C$/i })).toBeInTheDocument();
+
+    const searchInput = screen.getByLabelText('Search ISL lessons and video folders');
+    fireEvent.change(searchInput, { target: { value: 'Z' } });
+    expect(screen.getByRole('button', { name: /^ISL Letter Z/i })).toBeInTheDocument();
     unmountTutor();
 
     render(
@@ -544,5 +562,8 @@ describe('HeroCalibration and SectionTransition animations', () => {
     );
     expect(screen.getByText('Real-Time Two-Way Conversation')).toBeInTheDocument();
     expect(screen.getByText(/Hearing Person's Side \(Speech \/ Text → ISL\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Room & Generate Code/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Join Room/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Live WebSocket room ID')).toBeInTheDocument();
   });
 });

@@ -46,7 +46,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
     confirmSentence,
   } = useTranslatorStore();
 
-  const { speech, isOnline, setLanguage } = useSettingsStore();
+  const { speech, recognition, isOnline, setLanguage } = useSettingsStore();
   const { t } = useT();
   const [copied, setCopied] = useState(false);
   const [speechStatus, setSpeechStatus] = useState<string | null>(null);
@@ -288,15 +288,17 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
           <span>{copied ? t.builder.copiedBtn : t.builder.copyBtn}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={handleLlmRefine}
-          disabled={isRefining || !editedSentence.trim()}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-600/20 border border-purple-500/40 text-purple-200 text-xs hover:bg-purple-600/30 disabled:opacity-40"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>{isRefining ? t.builder.refiningBtn : t.builder.refineBtn}</span>
-        </button>
+        {(recognition.useLlmRefinement || isOnline) && isOnline && (
+          <button
+            type="button"
+            onClick={handleLlmRefine}
+            disabled={isRefining || !editedSentence.trim()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-600/20 border border-purple-500/40 text-purple-200 text-xs hover:bg-purple-600/30"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{isRefining ? t.builder.refiningBtn : t.builder.refineBtn}</span>
+          </button>
+        )}
 
         <div className="ml-auto flex items-center gap-1.5">
           <button

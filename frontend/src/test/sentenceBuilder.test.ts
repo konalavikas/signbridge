@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildSentenceFromTokens,
-  refineSentenceLocally,
-  refineSentenceWithBackend,
-} from '../services/sentenceBuilder';
+import { buildSentenceFromTokens } from '../services/sentenceBuilder';
 
 describe('sentenceBuilder', () => {
   it('constructs natural spoken output from ASL tokens', () => {
@@ -56,18 +52,5 @@ describe('sentenceBuilder', () => {
 
     const morning = buildSentenceFromTokens(['GOOD', 'MORNING']);
     expect(morning.suggestedSentence).toBe('Good morning!');
-  });
-
-  it('refines grammar locally when offline or backend is unreachable', async () => {
-    expect(refineSentenceLocally(['I', 'I', 'WATER', 'WANT'], 'i want water')).toBe(
-      'I want some water.'
-    );
-    const res = await refineSentenceWithBackend(
-      ['YOU', 'DO', 'HOW'],
-      'you do how',
-      'http://127.0.0.1:59999'
-    );
-    expect(res.refinedSentence).toBe('How are you doing?');
-    expect(res.note).not.toContain('Offline or backend unreachable');
   });
 });

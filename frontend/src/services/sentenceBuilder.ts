@@ -354,88 +354,11 @@ export function buildSentenceFromTokens(rawTokens: string[]): SentenceConstructi
   };
 }
 
-function cleanAdjacentDuplicates(items: string[]): string[] {
-  const result: string[] = [];
-  for (const item of items) {
-    if (result[result.length - 1] !== item) {
-      result.push(item);
-    }
-  }
-  return result;
-}
-
-export function refineSentenceLocally(tokens: string[], draftSentence: string): string {
-  const cleanTokens = cleanAdjacentDuplicates(
-    tokens.map((t) => t.trim().toUpperCase()).filter(Boolean)
-  );
-  const rawDraft = draftSentence.trim();
-  const dedupedWords = cleanAdjacentDuplicates(
-    rawDraft.split(/\s+/).filter(Boolean)
-  );
-  const dedupedDraft = dedupedWords.join(' ');
-
-  if (cleanTokens.length > 0) {
-    const built = buildSentenceFromTokens(cleanTokens);
-    const derivedFromTokens = buildSentenceFromTokens(
-      cleanAdjacentDuplicates(tokens.map((t) => t.trim().toUpperCase()).filter(Boolean))
-    ).suggestedSentence;
-    const isCustomUserEdit =
-      rawDraft.length > 0 &&
-      dedupedDraft.toLowerCase().replace(/[.!?]+$/, '') !==
-        derivedFromTokens.toLowerCase().replace(/[.!?]+$/, '');
-    if (!isCustomUserEdit && built.suggestedSentence) {
-      return built.suggestedSentence;
-    }
-  }
-
-  let polished = dedupedDraft
-    .replace(/\s+/g, ' ')
-    .replace(/\bi\b/g, 'I')
-    .replace(/^i want water\.?$/i, 'I want some water.')
-    .replace(/^i need help\.?$/i, 'I need help.')
-    .replace(/^where is bathroom\??$/i, 'Where is the bathroom?')
-    .replace(/^bathroom where\??$/i, 'Where is the bathroom?')
-    .replace(/^what is your name\??$/i, 'What is your name?')
-    .replace(/^you name what\??$/i, 'What is your name?')
-    .replace(/^you do how\??$/i, 'How are you doing?')
-    .replace(/^how you doing\??$/i, 'How are you doing?')
-    .replace(/^i fine\.?$/i, 'I am fine.')
-    .trim();
-
-  if (!polished) return draftSentence;
-
-  polished = polished.charAt(0).toUpperCase() + polished.slice(1);
-  if (!/[.!?]$/.test(polished)) {
-    const isQuestion = /^(what|where|how|who|when|why|can|could|would|do|does|did|is|are|may)\b/i.test(
-      polished
-    );
-    polished += isQuestion ? '?' : '.';
-  }
-  return polished;
-}
-
 export async function refineSentenceWithBackend(
   tokens: string[],
   draftSentence: string,
   apiBaseUrl: string
 ): Promise<{ refinedSentence: string; usedLlm: boolean; note?: string }> {
-  const localRefined = refineSentenceLocally(tokens, draftSentence);
-  const isRemoteHost =
-    typeof window !== 'undefined' &&
-    window.location.hostname !== 'localhost' &&
-    window.location.hostname !== '127.0.0.1';
-  const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(
-    apiBaseUrl.trim()
-  );
-
-  if (isRemoteHost && pointsToLocalhost) {
-    return {
-      refinedSentence: localRefined,
-      usedLlm: false,
-      note: 'Refined locally using built-in sign grammar rules.',
-    };
-  }
-
   try {
     const response = await fetch(`${apiBaseUrl}/api/refine-sentence`, {
       method: 'POST',
@@ -443,32 +366,20 @@ export async function refineSentenceWithBackend(
       body: JSON.stringify({ tokens, draft_sentence: draftSentence }),
     });
     if (!response.ok) {
-      return {
-        refinedSentence: localRefined,
-        usedLlm: false,
-        note: 'Refined locally using built-in sign grammar rules.',
-      };
+      return { refinedSentence: draftSentence, usedLlm: false, note: 'Backend refinement unavailable' };
     }
     const data = (await response.json()) as {
       refined_sentence: string;
       used_llm: boolean;
       note?: string;
     };
-    const backendText = data.refined_sentence || localRefined;
     return {
-      refinedSentence:
-        !data.used_llm && backendText.trim() === draftSentence.trim()
-          ? localRefined
-          : backendText,
+      refinedSentence: data.refined_sentence || draftSentence,
       usedLlm: Boolean(data.used_llm),
-      note: data.note || (data.used_llm ? 'Refined with AI backend.' : 'Refined locally using built-in sign grammar rules.'),
+      note: data.note,
     };
   } catch {
-    return {
-      refinedSentence: localRefined,
-      usedLlm: false,
-      note: 'Refined locally using built-in sign grammar rules.',
-    };
+    return { refinedSentence: draftSentence, usedLlm: false, note: 'Offline or backend unreachable' };
   }
 }
 

@@ -15,7 +15,7 @@ import { AppLayout } from '../components/layout/AppLayout';
 import { SignDemonstrationPlayer } from '../components/sign/SignDemonstrationPlayer';
 import { HeroCalibration } from '../components/animations/HeroCalibration';
 import { SectionTransition } from '../components/animations/SectionTransition';
-import { GeometricLandmarkClassifier, RecognitionPipeline } from '../services/ai/signClassifier';
+import { ESSENTIAL_28_GLOSSES, GeometricLandmarkClassifier, RecognitionPipeline } from '../services/ai/signClassifier';
 import {
   predictIslAlphabetFromFrame,
   predictNumberFromFrame,
@@ -23,6 +23,7 @@ import {
 import { speechService } from '../services/speechService';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { ISL_DICTIONARY } from '../data/islDictionary';
+import { translateTextToIsl } from '../services/reverseTranslator';
 
 function makeBaseHand(cx = 0.5, cy = 0.6) {
   const h = Array.from({ length: 21 }, () => ({ x: cx, y: cy - 0.04, z: 0 }));
@@ -81,7 +82,7 @@ describe('EmergencyPage, ISL Recognition & Confidence Gating', () => {
     expect(res.acceptedGloss).toBeNull();
   });
 
-  it('detects KNOW when index and middle fingers are held together near temple height', () => {
+  it('restricts word recognition strictly to the 28 Essential ISL Guide signs (no Drive signs like KNOW/CAR/SCHOOL)', () => {
     const classifier = new GeometricLandmarkClassifier();
     const hand = makeBaseHand(0.5, 0.42);
     hand[9] = { x: 0.5, y: 0.33, z: 0 };
@@ -99,7 +100,14 @@ describe('EmergencyPage, ISL Recognition & Confidence Gating', () => {
       handedness: ['Right'],
       lightingScore: 80,
     });
-    expect(preds[0].gloss).toBe('KNOW');
+    expect(ESSENTIAL_28_GLOSSES.size).toBe(28);
+    expect(preds[0].gloss).toBe('NAME');
+    for (const pred of preds) {
+      expect(pred.isUnknown || ESSENTIAL_28_GLOSSES.has(pred.gloss)).toBe(true);
+    }
+    expect(ESSENTIAL_28_GLOSSES.has('KNOW')).toBe(false);
+    expect(ESSENTIAL_28_GLOSSES.has('CAR')).toBe(false);
+    expect(ESSENTIAL_28_GLOSSES.has('SCHOOL')).toBe(false);
   });
 
   it('includes all ISLRTC A-Z letters and 0-10 numbers in ISL_DICTIONARY with zero ASL entries', () => {
@@ -719,15 +727,213 @@ describe('HeroCalibration and SectionTransition animations', () => {
       expect(screen.getByText(`Pose: ${poseKey}`)).toBeInTheDocument();
     }
 
-    fireEvent.click(screen.getByRole('button', { name: /Perform All \(9\)/i }));
-    expect(screen.getByText('All Emergency Signs (1 / 9)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Perform All \(21\)/i }));
+    expect(screen.getByText('All Emergency Signs (1 / 21)')).toBeInTheDocument();
     expect(screen.getByText('Pose: help_lift')).toBeInTheDocument();
 
     for (let idx = 1; idx < expectedEmergencyPoses.length; idx++) {
       fireEvent.click(screen.getByRole('button', { name: 'Next sign' }));
       const [, , poseKey] = expectedEmergencyPoses[idx];
-      expect(screen.getByText(`All Emergency Signs (${idx + 1} / 9)`)).toBeInTheDocument();
+      expect(screen.getByText(`All Emergency Signs (${idx + 1} / 21)`)).toBeInTheDocument();
       expect(screen.getByText(`Pose: ${poseKey}`)).toBeInTheDocument();
     }
+  });
+
+  it('scopes Sentence Builder language toggle to that box only without changing overall website language', () => {
+    useSettingsStore.getState().setLanguage('en');
+
+    render(
+      <MemoryRouter initialEntries={['/translate']}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/translate" element={<LiveTranslatorPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Live Translator')).toBeInTheDocument();
+    expect(screen.getByText('Intelligent AI Sentence Builder')).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Set sentence builder language to Telugu/i })
+    );
+
+    // Only the Sentence Builder box translates to Telugu
+    expect(screen.getByText('తెలివైన AI వాక్య నిర్మాణి')).toBeInTheDocument();
+    // Overall website header and sibling panels stay in English
+    expect(useSettingsStore.getState().speech.language).toBe('en');
+    expect(screen.getByText('Live Translator')).toBeInTheDocument();
+    expect(screen.getByText('Camera Standby')).toBeInTheDocument();
+    expect(screen.getByText('AI Recognition Panel')).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Set sentence builder language to Hindi/i })
+    );
+    expect(screen.getByText('बुद्धिमान AI वाक्य निर्माता')).toBeInTheDocument();
+    expect(useSettingsStore.getState().speech.language).toBe('en');
+    expect(screen.getByText('Live Translator')).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Set sentence builder language to English/i })
+    );
+    expect(screen.getByText('Intelligent AI Sentence Builder')).toBeInTheDocument();
+  });
+
+  it('filters Emergency Communication Mode across Hospital, Police, Accidents, and Other Urgent categories', () => {
+    useSettingsStore.getState().setLanguage('en');
+
+    render(
+      <MemoryRouter>
+        <EmergencyPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('link', { name: /Call Emergency helpline 112/i })).toHaveAttribute('href', 'tel:112');
+    expect(screen.getByRole('link', { name: /Call Ambulance helpline 108/i })).toHaveAttribute('href', 'tel:108');
+    expect(screen.getByRole('link', { name: /Call Police helpline 100/i })).toHaveAttribute('href', 'tel:100');
+    expect(screen.getByRole('link', { name: /Call Fire helpline 101/i })).toHaveAttribute('href', 'tel:101');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Hospital/i }));
+    expect(screen.getByText('Take me to the nearest hospital.')).toBeInTheDocument();
+    expect(screen.getByText('Please call an ambulance (108).')).toBeInTheDocument();
+    expect(screen.queryByText('Where is the nearest police station?')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Police/i }));
+    expect(screen.getByText('Where is the nearest police station?')).toBeInTheDocument();
+    expect(screen.getByText('My bag or phone was stolen.')).toBeInTheDocument();
+    expect(screen.queryByText('There has been an accident!')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Accidents/i }));
+    expect(screen.getByText('There has been an accident!')).toBeInTheDocument();
+    expect(screen.getByText('Fire! Please call the fire brigade (101).')).toBeInTheDocument();
+    expect(screen.queryByText('Take me to the nearest hospital.')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Other Urgent/i }));
+    expect(screen.getByText('Please make a phone call for me.')).toBeInTheDocument();
+    expect(screen.getByText('Stop! Danger ahead.')).toBeInTheDocument();
+  });
+
+  it('supports all 28 Essential ISL Guide signs across 3D Avatar poses, MediaPipe landmarks, and translator', () => {
+    const essential28 = [
+      'HELLO', 'NAMASTE', 'MORNING', 'GOODBYE',
+      'THANK_YOU', 'SORRY', 'PLEASE', 'WELCOME',
+      'YES', 'NO', 'EXCUSE_ME', 'GOOD_NIGHT',
+      'WATER', 'FOOD', 'HUNGRY', 'SLEEP',
+      'HELP', 'STOP', 'DOCTOR', 'HOSPITAL',
+      'PAIN', 'ACCIDENT', 'CALL', 'FIRE',
+      'HOME', 'NAME', 'HAPPY', 'LOVE',
+    ];
+
+    for (const gloss of essential28) {
+      const entry = ISL_DICTIONARY.find((s) => s.gloss === gloss);
+      expect(entry).toBeDefined();
+      expect(entry?.avatarPoseKey).toBeTruthy();
+      expect(hasPose(entry!.avatarPoseKey!)).toBe(true);
+      expect(getPoseTargets(entry!.avatarPoseKey!, 0.6)).toBeDefined();
+    }
+
+    const classifier = new GeometricLandmarkClassifier();
+
+    const makeOpenPalm = (cx: number, cy: number) => {
+      const h = makeBaseHand(cx, cy);
+      h[3] = { x: cx - 0.05, y: cy - 0.04, z: 0 };
+      h[4] = { x: cx - 0.08, y: cy - 0.07, z: 0 };
+      [5, 9, 13, 17].forEach((m, i) => {
+        h[m] = { x: cx - 0.03 + i * 0.02, y: cy - 0.1, z: 0 };
+      });
+      [6, 10, 14, 18].forEach((p, i) => {
+        h[p] = { x: cx - 0.03 + i * 0.02, y: cy - 0.15, z: 0 };
+      });
+      [8, 12, 16, 20].forEach((t, i) => {
+        h[t] = { x: cx - 0.03 + i * 0.02, y: cy - 0.21, z: 0 };
+      });
+      return h;
+    };
+
+    // NAMASTE: both open palms pressed closely together at chest
+    const namastePred = classifier.predictFromFrame({
+      timestamp: 1,
+      leftHand: makeOpenPalm(0.46, 0.56),
+      rightHand: makeOpenPalm(0.54, 0.56),
+      handedness: ['Left', 'Right'],
+      lightingScore: 80,
+    });
+    expect(namastePred[0].gloss).toBe('NAMASTE');
+
+    // LOVE: crossed open arms over chest
+    const lovePred = classifier.predictFromFrame({
+      timestamp: 2,
+      leftHand: makeOpenPalm(0.62, 0.54),
+      rightHand: makeOpenPalm(0.38, 0.54),
+      handedness: ['Left', 'Right'],
+      lightingScore: 80,
+    });
+    expect(lovePred[0].gloss).toBe('LOVE');
+
+    // ACCIDENT: both fists meeting inward at chest
+    const accPred = classifier.predictFromFrame({
+      timestamp: 3,
+      leftHand: makeBaseHand(0.44, 0.56),
+      rightHand: makeBaseHand(0.56, 0.56),
+      handedness: ['Left', 'Right'],
+      lightingScore: 80,
+    });
+    expect(accPred[0].gloss).toBe('ACCIDENT');
+
+    // HOSPITAL: index & middle together near upper arm/shoulder
+    const hosp = makeBaseHand(0.62, 0.56);
+    hosp[6] = { x: 0.61, y: 0.48, z: 0 };
+    hosp[8] = { x: 0.61, y: 0.4, z: 0 };
+    hosp[10] = { x: 0.625, y: 0.48, z: 0 };
+    hosp[12] = { x: 0.625, y: 0.4, z: 0 };
+    expect(
+      classifier.predictFromFrame({
+        timestamp: 4,
+        rightHand: hosp,
+        handedness: ['Right'],
+        lightingScore: 80,
+      })[0].gloss
+    ).toBe('HOSPITAL');
+
+    // HUNGRY: flat hand sliding downward along chest
+    const mkFlat = (cy: number) => {
+      const h = makeOpenPalm(0.5, cy);
+      h[3] = { x: 0.48, y: cy - 0.04, z: 0 };
+      h[4] = { x: 0.49, y: cy - 0.06, z: 0 };
+      return h;
+    };
+    const hungryHistory = [0.46, 0.5, 0.54, 0.58].map((cy, idx) => ({
+      timestamp: 10 + idx,
+      rightHand: mkFlat(cy),
+      handedness: ['Right' as const],
+      lightingScore: 80,
+    }));
+    expect(
+      classifier.predictFromFrame(hungryHistory[hungryHistory.length - 1], hungryHistory)[0].gloss
+    ).toBe('HUNGRY');
+
+    // SLEEP: open palm drawing downward over face/forehead
+    const sleepHistory = [0.36, 0.4, 0.44, 0.48].map((cy, idx) => ({
+      timestamp: 20 + idx,
+      rightHand: makeOpenPalm(0.5, cy),
+      handedness: ['Right' as const],
+      lightingScore: 80,
+    }));
+    expect(
+      classifier.predictFromFrame(sleepHistory[sleepHistory.length - 1], sleepHistory)[0].gloss
+    ).toBe('SLEEP');
+
+    // Translator supports all new Essential ISL Guide keywords
+    const res = translateTextToIsl('Namaste, excuse me, I am hungry, goodbye and good night');
+    expect(res.islGlossSequence).toEqual([
+      'NAMASTE',
+      'EXCUSE_ME',
+      'I',
+      'HUNGRY',
+      'GOODBYE',
+      'GOOD_NIGHT',
+    ]);
+    expect(res.unsupportedTokens).toEqual([]);
   });
 });

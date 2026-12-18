@@ -22,16 +22,18 @@ const SYNONYM_TO_GLOSS: Record<string, string> = {
   hi: 'HELLO',
   hey: 'HELLO',
   hello: 'HELLO',
-  namaste: 'HELLO',
-  greetings: 'HELLO',
-  welcome: 'HELLO',
+  namaste: 'NAMASTE',
+  greetings: 'NAMASTE',
+  goodbye: 'GOODBYE',
+  bye: 'GOODBYE',
+  welcome: 'WELCOME',
   thanks: 'THANK_YOU',
   thank: 'THANK_YOU',
   please: 'PLEASE',
   kindly: 'PLEASE',
   sorry: 'SORRY',
   apologize: 'SORRY',
-  excuse: 'SORRY',
+  excuse: 'EXCUSE_ME',
   pardon: 'SORRY',
   i: 'I',
   me: 'I',
@@ -71,7 +73,15 @@ const SYNONYM_TO_GLOSS: Record<string, string> = {
   food: 'FOOD',
   eat: 'FOOD',
   eating: 'FOOD',
-  hungry: 'FOOD',
+  hungry: 'HUNGRY',
+  sleep: 'SLEEP',
+  sleeping: 'SLEEP',
+  sleepy: 'SLEEP',
+  accident: 'ACCIDENT',
+  crash: 'ACCIDENT',
+  fire: 'FIRE',
+  flame: 'FIRE',
+  flames: 'FIRE',
   meal: 'FOOD',
   lunch: 'FOOD',
   dinner: 'FOOD',
@@ -88,8 +98,8 @@ const SYNONYM_TO_GLOSS: Record<string, string> = {
   assistance: 'HELP',
   doctor: 'DOCTOR',
   doctors: 'DOCTOR',
-  hospital: 'DOCTOR',
-  clinic: 'DOCTOR',
+  hospital: 'HOSPITAL',
+  clinic: 'HOSPITAL',
   medicine: 'MEDICINE',
   medicines: 'MEDICINE',
   tablet: 'MEDICINE',
@@ -250,7 +260,7 @@ const SYNONYM_TO_GLOSS: Record<string, string> = {
   calling: 'CALL',
   phone: 'CALL',
   ring: 'CALL',
-  love: 'LOVE_YOU',
+  love: 'LOVE',
   pen: 'PEN',
   pens: 'PEN',
   ballpen: 'PEN',
@@ -393,7 +403,13 @@ export function translateTextToIsl(inputText: string): ReverseTranslationResult 
 
     // Multi-word phrase checks
     if ((word === 'thank' && next === 'you') || (word === 'excuse' && next === 'me')) {
-      pushGloss(word === 'thank' ? 'THANK_YOU' : 'SORRY');
+      pushGloss(word === 'thank' ? 'THANK_YOU' : 'EXCUSE_ME');
+      i++;
+      continue;
+    }
+
+    if (word === 'good' && next === 'night') {
+      pushGloss('GOOD_NIGHT');
       i++;
       continue;
     }

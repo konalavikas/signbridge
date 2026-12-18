@@ -227,6 +227,46 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     alternatives: ['Which table is available?'],
     name: 'WH-Final Object Question: TABLE + WHERE',
   },
+  {
+    pattern: ['I', 'HUNGRY'],
+    en: 'I am hungry.',
+    te: 'నాకు ఆకలిగా ఉంది.',
+    hi: 'मुझे भूख लगी है।',
+    alternatives: ['I feel hungry.'],
+    name: 'Subject-Predicate: I + HUNGRY',
+  },
+  {
+    pattern: ['I', 'SLEEP'],
+    en: 'I want to sleep.',
+    te: 'నాకు నిద్ర వస్తోంది.',
+    hi: 'मुझे नींद आ रही है।',
+    alternatives: ['I am going to sleep.'],
+    name: 'Subject-Verb: I + SLEEP',
+  },
+  {
+    pattern: ['HOSPITAL', 'WHERE'],
+    en: 'Where is the hospital?',
+    te: 'ఆసుపత్రి ఎక్కడ ఉంది?',
+    hi: 'अस्पताल कहाँ है?',
+    alternatives: ['Could you show me the hospital?'],
+    name: 'WH-Final Emergency Question: HOSPITAL + WHERE',
+  },
+  {
+    pattern: ['FIRE', 'HELP'],
+    en: 'Fire! Please help!',
+    te: 'మంట! దయచేసి సహాయం చేయండి!',
+    hi: 'आग! कृपया मदद करें!',
+    alternatives: ['There is a fire, help!'],
+    name: 'Emergency Alert: FIRE + HELP',
+  },
+  {
+    pattern: ['ACCIDENT', 'HELP'],
+    en: 'Accident! Please help!',
+    te: 'ప్రమాదం! దయచేసి సహాయం చేయండి!',
+    hi: 'दुर्घटना! कृपया मदद करें!',
+    alternatives: ['There was an accident, please help!'],
+    name: 'Emergency Alert: ACCIDENT + HELP',
+  },
 ];
 
 function lookupTokenMeaning(gloss: string, lang: SupportedLanguage): string {

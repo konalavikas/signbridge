@@ -24,11 +24,20 @@ export interface ConversationSession {
   messages: ConversationMessage[];
 }
 
+export type EmergencyCategory =
+  | 'hospital'
+  | 'police'
+  | 'accident'
+  | 'urgent'
+  | 'medical'
+  | 'communication'
+  | 'safety';
+
 export interface EmergencyPhrase {
   id: string;
   gloss: string;
   emoji?: string;
-  category: 'medical' | 'communication' | 'safety';
+  category: EmergencyCategory;
   text: Record<SupportedLanguage, string>;
   isCustom?: boolean;
 }

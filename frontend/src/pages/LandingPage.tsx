@@ -16,7 +16,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { ISL_DICTIONARY } from '../data/islDictionary';
-import { DEFAULT_EMERGENCY_PHRASES } from '../data/emergencyPhrases';
+import { CORE_EMERGENCY_PHRASES } from '../data/emergencyPhrases';
 import { getApiBaseUrl } from '../services/apiConfig';
 import { speechService } from '../services/speechService';
 import { useSettingsStore } from '../stores/useSettingsStore';
@@ -170,7 +170,7 @@ export const LandingPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-              {DEFAULT_EMERGENCY_PHRASES.map((phrase) => (
+              {CORE_EMERGENCY_PHRASES.map((phrase) => (
                 <button
                   key={phrase.id}
                   type="button"

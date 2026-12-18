@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Check,
@@ -20,7 +20,7 @@ import {
   translateWithBackend,
 } from '../../services/sentenceBuilder';
 import type { SupportedLanguage } from '../../types/sign';
-import { useT } from '../../i18n/translations';
+import { TRANSLATIONS } from '../../i18n/translations';
 
 interface SentenceBuilderPanelProps {
   onConfirmAndSend?: (confirmedText: string, tokens: string[]) => void;
@@ -47,51 +47,73 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
     confirmSentence,
   } = useTranslatorStore();
 
-  const { speech, recognition, isOnline, setLanguage } = useSettingsStore();
-  const { t } = useT();
+  const { speech, recognition, isOnline } = useSettingsStore();
+  const [panelLang, setPanelLang] = useState<SupportedLanguage>(speech.language);
+  const tBuilder = (TRANSLATIONS[panelLang] || TRANSLATIONS.en).builder;
   const [copied, setCopied] = useState(false);
   const [speechStatus, setSpeechStatus] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isRefining, setIsRefining] = useState(false);
-  const [backendTranslation, setBackendTranslation] = useState<string | null>(null);
+  const [backendTranslation, setBackendTranslation] = useState<{
+    source: string;
+    lang: SupportedLanguage;
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setPanelLang(speech.language);
+  }, [speech.language]);
 
   const triggerSpeakWaveform = () => {
     setIsSpeaking(true);
     setTimeout(() => setIsSpeaking(false), 2600);
   };
 
+  const cachedBackendTranslation =
+    backendTranslation &&
+    backendTranslation.lang === panelLang &&
+    backendTranslation.source === (editedSentence || sentenceResult.suggestedSentence)
+      ? backendTranslation.text
+      : null;
+
   const activeTranslation =
-    speech.language === 'en'
+    panelLang === 'en'
       ? editedSentence || sentenceResult.suggestedSentence
-      : backendTranslation || sentenceResult.translations[speech.language] || editedSentence;
+      : cachedBackendTranslation || sentenceResult.translations[panelLang] || editedSentence;
+
+  const voiceURIForPanel = panelLang === speech.language ? speech.selectedVoiceURI : null;
 
   const handleConfirm = async () => {
     const confirmed = confirmSentence();
     if (confirmed) {
       let textToSpeak =
-        speech.language === 'en'
+        panelLang === 'en'
           ? confirmed
-          : sentenceResult.translations[speech.language] || confirmed;
+          : sentenceResult.translations[panelLang] || confirmed;
 
-      if (speech.language !== 'en' && isOnline) {
+      if (panelLang !== 'en' && isOnline) {
         const apiBase = getApiBaseUrl();
-        const tr = await translateWithBackend(confirmed, speech.language, apiBase);
+        const tr = await translateWithBackend(confirmed, panelLang, apiBase);
         if (tr.usedLlm && tr.translatedText) {
           textToSpeak = tr.translatedText;
-          setBackendTranslation(tr.translatedText);
+          setBackendTranslation({
+            source: confirmed,
+            lang: panelLang,
+            text: tr.translatedText,
+          });
         }
       }
 
-      const res = speechService.speak(textToSpeak, speech.language, {
+      const res = speechService.speak(textToSpeak, panelLang, {
         rate: speech.speechRate,
         volume: speech.volume,
-        voiceURI: speech.selectedVoiceURI,
+        voiceURI: voiceURIForPanel,
         fallbackEnglishText: confirmed,
       });
       if (res.ok) triggerSpeakWaveform();
       setSpeechStatus(
         res.ok
-          ? res.reason || `Confirmed & speaking in ${LANG_LABELS[speech.language]}...`
+          ? res.reason || `Confirmed & speaking in ${LANG_LABELS[panelLang]}...`
           : res.reason || 'Confirmed.'
       );
       if (onConfirmAndSend) {
@@ -106,18 +128,18 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
       return;
     }
     const textToSpeak =
-      speech.language === 'en'
+      panelLang === 'en'
         ? confirmedSentence
-        : backendTranslation || sentenceResult.translations[speech.language] || confirmedSentence;
-    const res = speechService.speak(textToSpeak, speech.language, {
+        : cachedBackendTranslation || sentenceResult.translations[panelLang] || confirmedSentence;
+    const res = speechService.speak(textToSpeak, panelLang, {
       rate: speech.speechRate,
       volume: speech.volume,
-      voiceURI: speech.selectedVoiceURI,
+      voiceURI: voiceURIForPanel,
       fallbackEnglishText: confirmedSentence,
     });
     if (res.ok) triggerSpeakWaveform();
     setSpeechStatus(
-      res.ok ? res.reason || `Speaking in ${LANG_LABELS[speech.language]}...` : res.reason || null
+      res.ok ? res.reason || `Speaking in ${LANG_LABELS[panelLang]}...` : res.reason || null
     );
   };
 
@@ -143,21 +165,27 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
     <div className="glass-card rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-semibold text-base text-[#FFF5E9]">{t.builder.title}</h2>
+          <h2 className="font-semibold text-base text-[#FFF5E9]">{tBuilder.title}</h2>
           <p className="text-xs text-[#D9C4B8]">
-            {t.builder.rule} <span className="text-[#E54855]">{sentenceResult.ruleApplied}</span>
+            {tBuilder.rule} <span className="text-[#E54855]">{sentenceResult.ruleApplied}</span>
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2" role="group" aria-label="Sentence Builder language">
           <VoiceWaveform active={isSpeaking} />
           {(['en', 'te', 'hi'] as SupportedLanguage[]).map((lang) => (
             <button
               key={lang}
               type="button"
-              onClick={() => setLanguage(lang)}
+              onClick={() => {
+                setPanelLang(lang);
+                setSpeechStatus(null);
+              }}
+              aria-pressed={panelLang === lang}
+              aria-label={`Set sentence builder language to ${LANG_LABELS[lang]}`}
+              title={`Translate this box to ${LANG_LABELS[lang]} only`}
               className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                speech.language === lang
+                panelLang === lang
                   ? 'bg-indigo-600 text-white'
                   : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
               }`}
@@ -171,12 +199,12 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
       {/* Recognized Sign Token Timeline */}
       <div className="space-y-1.5">
         <span className="text-xs font-medium text-slate-400">
-          {t.builder.tokensLabel}
+          {tBuilder.tokensLabel}
         </span>
         <div className="min-h-[44px] p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-wrap items-center gap-2">
           {tokens.length === 0 ? (
             <span className="text-xs text-slate-500">
-              {t.builder.noTokens}
+              {tBuilder.noTokens}
             </span>
           ) : (
             tokens.map((token, idx) => (
@@ -205,23 +233,23 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
       {/* Editable Sentence */}
       <div className="space-y-1.5">
         <label htmlFor="sentence-editor" className="text-xs font-medium text-slate-400">
-          {t.builder.sentenceLabel}
+          {tBuilder.sentenceLabel}
         </label>
         <textarea
           id="sentence-editor"
           rows={2}
           value={editedSentence}
           onChange={(e) => setEditedSentence(e.target.value)}
-          placeholder={t.builder.sentencePlaceholder}
+          placeholder={tBuilder.sentencePlaceholder}
           className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500"
         />
       </div>
 
       {/* Multilingual Translation Preview */}
-      {speech.language !== 'en' && activeTranslation && (
+      {panelLang !== 'en' && activeTranslation && (
         <div className="p-3 rounded-xl bg-indigo-950/40 border border-indigo-500/30 text-sm text-indigo-100">
           <div className="text-xs text-indigo-300 font-semibold mb-0.5">
-            {LANG_LABELS[speech.language]} Translation
+            {LANG_LABELS[panelLang]} Translation
           </div>
           <div>{activeTranslation}</div>
         </div>
@@ -230,7 +258,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
       {/* Alternatives */}
       {sentenceResult.alternatives.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-400">Alternatives:</span>
+          <span className="text-slate-400">{tBuilder.alternatives}</span>
           {sentenceResult.alternatives.map((alt) => (
             <button
               key={alt}
@@ -253,7 +281,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold"
         >
           <Check className="w-4 h-4" />
-          <span>{confirmedSentence ? t.builder.confirmedBtn : t.builder.confirmBtn}</span>
+          <span>{confirmedSentence ? tBuilder.confirmedBtn : tBuilder.confirmBtn}</span>
         </button>
 
         <button
@@ -264,7 +292,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
           title={confirmedSentence ? 'Speak confirmed sentence' : 'Confirm sentence first'}
         >
           <Volume2 className="w-4 h-4" />
-          <span>{t.builder.speakBtn}</span>
+          <span>{tBuilder.speakBtn}</span>
         </button>
 
         <button
@@ -286,7 +314,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs"
         >
           <Copy className="w-3.5 h-3.5" />
-          <span>{copied ? t.builder.copiedBtn : t.builder.copyBtn}</span>
+          <span>{copied ? tBuilder.copiedBtn : tBuilder.copyBtn}</span>
         </button>
 
         {(recognition.useLlmRefinement || isOnline) && isOnline && (
@@ -297,7 +325,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-600/20 border border-purple-500/40 text-purple-200 text-xs hover:bg-purple-600/30"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>{isRefining ? t.builder.refiningBtn : t.builder.refineBtn}</span>
+            <span>{isRefining ? tBuilder.refiningBtn : tBuilder.refineBtn}</span>
           </button>
         )}
 
@@ -309,7 +337,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
             className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs"
           >
             <Undo2 className="w-3.5 h-3.5" />
-            <span>{t.builder.undoBtn}</span>
+            <span>{tBuilder.undoBtn}</span>
           </button>
           <button
             type="button"
@@ -318,7 +346,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
             className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 disabled:opacity-40 text-slate-200 text-xs"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>{t.builder.clearBtn}</span>
+            <span>{tBuilder.clearBtn}</span>
           </button>
         </div>
       </div>

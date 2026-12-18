@@ -57,14 +57,64 @@ export function getPoseTargets(key: string, t: number): PoseTargets {
   };
 
   switch (key) {
-    case 'wave_hello':
+    case 'wave_hello': {
+      const k = (1 - Math.cos(t * 2.6)) / 2;
       return {
         ...raised,
-        rShoulderZ: -0.55,
-        rWristZ: Math.sin(t * 4) * 0.28,
-        rFingers: [0.02, 0.02, 0.02, 0.02, 0.02],
-        headY: -0.08,
+        rShoulderX: -0.72 + k * 0.22,
+        rShoulderZ: -0.26 - k * 0.36,
+        rShoulderY: 0.25 - k * 0.35,
+        rElbowX: -2.28 + k * 0.36,
+        rWristY: Math.PI * 0.92,
+        rWristZ: -0.1 + k * 0.28,
+        rFingers: [0.04, 0.02, 0.02, 0.02, 0.02],
+        headY: -0.05,
+        browLift: 0.008,
       };
+    }
+    case 'goodbye_wave':
+      return {
+        ...raised,
+        rShoulderX: -0.38,
+        rShoulderZ: -0.58,
+        rElbowX: -1.85,
+        rWristZ: Math.sin(t * 4.4) * 0.32,
+        rFingers: [0.04, 0.02, 0.02, 0.02, 0.02],
+        headY: -0.06,
+      };
+    case 'namaste_press': {
+      const k = (1 - Math.cos(t * 2.1)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.45,
+        lShoulderX: -0.45,
+        rShoulderZ: -0.44 + k * 0.26,
+        lShoulderZ: 0.44 - k * 0.26,
+        rShoulderY: 0.15 + k * 0.45,
+        lShoulderY: -0.15 - k * 0.45,
+        rElbowX: -1.35 - k * 0.3,
+        lElbowX: -1.35 - k * 0.3,
+        rWristY: HALF * (1 - k * 0.8),
+        lWristY: -HALF * (1 - k * 0.8),
+        rFingers: [0.04, 0.02, 0.02, 0.02, 0.02],
+        lFingers: [0.04, 0.02, 0.02, 0.02, 0.02],
+        headX: 0.12 * k,
+      };
+    }
+    case 'good_morning': {
+      const k = (1 - Math.cos(t * 2.0)) / 2;
+      const spreadCurl = 0.45 * (1 - k) + 0.02;
+      return {
+        ...base,
+        rShoulderX: -0.25 - k * 0.38,
+        rShoulderZ: -0.18 - k * 0.38,
+        rShoulderY: 0.55 - k * 0.55,
+        rElbowX: -1.25 - k * 0.85,
+        rWristY: HALF + k * HALF,
+        rFingers: [spreadCurl, spreadCurl, spreadCurl, spreadCurl, spreadCurl],
+        browLift: 0.008 * k,
+      };
+    }
     case 'thank_you': {
       const k = (1 - Math.cos(t * 2.2)) / 2;
       const mix = (from: number, to: number) => from + (to - from) * k;
@@ -81,31 +131,220 @@ export function getPoseTargets(key: string, t: number): PoseTargets {
         headX: 0.08 * k,
       };
     }
-    case 'please_chest':
+    case 'please_chest': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
       return {
         ...base,
-        rShoulderX: 0.22,
-        rShoulderY: 0.75,
-        rWristX: -0.13,
-        rWristY: 0.7,
-        rWristZ: 0.24,
-        rFingers: [0.02, 0.02, 0.02, 0.02, 0.02],
-        rShoulderZ: -0.89 + Math.cos(t * 2.6) * 0.09,
-        rElbowX: -2.3 + Math.sin(t * 2.6) * 0.1,
+        rShoulderX: -0.38 - k * 0.22,
+        lShoulderX: -0.38 - k * 0.22,
+        rShoulderZ: -0.28,
+        lShoulderZ: 0.28,
+        rElbowX: -1.55 + k * 0.42,
+        lElbowX: -1.55 + k * 0.42,
+        rWristY: 0.15,
+        lWristY: -0.15,
+        rFingers: [0.04, 0.03, 0.03, 0.03, 0.03],
+        lFingers: [0.04, 0.03, 0.03, 0.03, 0.03],
+        headX: 0.1 * k,
       };
+    }
     case 'sorry_chest':
+    case 'sorry_ears': {
+      const tug = Math.abs(Math.sin(t * 2.6)) * 0.08;
       return {
         ...base,
-        rShoulderX: 0.22,
-        rShoulderY: 0.75,
-        rWristX: -0.13,
-        rWristY: 0.7,
-        rWristZ: 0.24,
-        rFingers: [1.3, 1.45, 1.45, 1.45, 1.45],
-        rShoulderZ: -0.89 + Math.cos(t * 2.6) * 0.09,
-        rElbowX: -2.3 + Math.sin(t * 2.6) * 0.1,
-        headX: 0.14,
+        rShoulderX: -0.68,
+        lShoulderX: -0.68,
+        rShoulderZ: -0.44,
+        lShoulderZ: 0.44,
+        rShoulderY: 0.22,
+        lShoulderY: -0.22,
+        rElbowX: -2.28 + tug,
+        lElbowX: -2.28 + tug,
+        rFingers: [0.85, 0.9, 1.4, 1.45, 1.45],
+        lFingers: [0.85, 0.9, 1.4, 1.45, 1.45],
+        headX: 0.12 + tug * 0.5,
       };
+    }
+    case 'welcome_sweep': {
+      const k = (1 - Math.cos(t * 2.0)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.42 - k * 0.1,
+        lShoulderX: -0.42 - k * 0.1,
+        rShoulderZ: -0.78 + k * 0.48,
+        lShoulderZ: 0.78 - k * 0.48,
+        rShoulderY: -0.15 + k * 0.65,
+        lShoulderY: 0.15 - k * 0.65,
+        rElbowX: -1.15 - k * 0.35,
+        lElbowX: -1.15 - k * 0.35,
+        rWristY: 0.25,
+        lWristY: -0.25,
+        rFingers: [0.05, 0.03, 0.03, 0.03, 0.03],
+        lFingers: [0.05, 0.03, 0.03, 0.03, 0.03],
+        browLift: 0.01 * k,
+      };
+    }
+    case 'excuse_chin': {
+      const k = (1 - Math.cos(t * 2.3)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.4 - k * 0.25,
+        rShoulderZ: -0.22 + k * 0.1,
+        rShoulderY: 0.45 + k * 0.25,
+        rElbowX: -1.35 - k * 0.92,
+        rWristY: HALF * 0.55,
+        rFingers: [0.04, 0.02, 0.02, 0.02, 0.02],
+        headX: 0.05 * k,
+      };
+    }
+    case 'good_night': {
+      const k = (1 - Math.cos(t * 1.9)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.28 - k * 0.42,
+        rShoulderZ: -0.18 - k * 0.22,
+        rShoulderY: 0.52 - k * 0.22,
+        rElbowX: -1.25 - k * 1.05,
+        rWristY: HALF * (1 - k * 0.35),
+        rFingers: [0.05, 0.03, 0.03, 0.03, 0.03],
+        headX: 0.12 * k,
+        headY: -0.12 * k,
+      };
+    }
+    case 'hungry_slide': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.52 + k * 0.24,
+        rShoulderZ: -0.18,
+        rShoulderY: 0.65,
+        rElbowX: -1.85 + k * 0.65,
+        rWristY: 0.2,
+        rFingers: [0.05, 0.03, 0.03, 0.03, 0.03],
+        headX: 0.06,
+      };
+    }
+    case 'sleep_face': {
+      const k = (1 - Math.cos(t * 2.1)) / 2;
+      const curl = 0.06 + k * 0.85;
+      return {
+        ...base,
+        rShoulderX: -0.78 + k * 0.22,
+        rShoulderZ: -0.16,
+        rShoulderY: 0.45,
+        rElbowX: -2.42 + k * 0.48,
+        rWristY: 0.15,
+        rFingers: [curl, curl, curl, curl, curl],
+        headX: 0.12 * k,
+      };
+    }
+    case 'hospital_cross': {
+      const phase = (t * 0.8) % 2;
+      const down = phase < 1 ? phase : 1;
+      const across = phase >= 1 ? phase - 1 : 0;
+      return {
+        ...base,
+        rShoulderX: -0.52,
+        rShoulderZ: -0.1 + across * 0.18,
+        rShoulderY: 0.62 + across * 0.22,
+        rElbowX: -1.82 + down * 0.24,
+        rWristY: HALF,
+        rFingers: [1.2, 0.05, 0.05, 1.45, 1.45],
+      };
+    }
+    case 'accident_crash': {
+      const k = Math.pow((1 - Math.cos(t * 3.0)) / 2, 1.6);
+      return {
+        ...base,
+        rShoulderX: -0.48,
+        lShoulderX: -0.48,
+        rShoulderZ: -0.62 + k * 0.44,
+        lShoulderZ: 0.62 - k * 0.44,
+        rShoulderY: 0.1 + k * 0.45,
+        lShoulderY: -0.1 - k * 0.45,
+        rElbowX: -1.28,
+        lElbowX: -1.28,
+        rFingers: [1.3, 1.45, 1.45, 1.45, 1.45],
+        lFingers: [1.3, 1.45, 1.45, 1.45, 1.45],
+      };
+    }
+    case 'fire_flames': {
+      const wave = Math.sin(t * 2.8);
+      const wiggle = Math.sin(t * 7.5);
+      return {
+        ...base,
+        rShoulderX: -0.46 - (1 + wave) * 0.12,
+        lShoulderX: -0.46 - (1 + wave) * 0.12,
+        rShoulderZ: -0.34 + Math.cos(t * 3.4) * 0.08,
+        lShoulderZ: 0.34 - Math.cos(t * 3.4) * 0.08,
+        rElbowX: -1.25 - (1 + wave) * 0.38,
+        lElbowX: -1.25 - (1 + wave) * 0.38,
+        rWristY: Math.PI * 0.85,
+        lWristY: -Math.PI * 0.85,
+        rFingers: [0.1, 0.25 + wiggle * 0.2, 0.25 - wiggle * 0.2, 0.25 + wiggle * 0.2, 0.25 - wiggle * 0.2],
+        lFingers: [0.1, 0.25 - wiggle * 0.2, 0.25 + wiggle * 0.2, 0.25 - wiggle * 0.2, 0.25 + wiggle * 0.2],
+        browLift: 0.02,
+      };
+    }
+    case 'home_roof': {
+      const k = (1 - Math.cos(t * 2.0)) / 2;
+      const slope = Math.min(1, k * 2);
+      const drop = Math.max(0, (k - 0.5) * 2);
+      return {
+        ...base,
+        rShoulderX: -0.62 + drop * 0.15,
+        lShoulderX: -0.62 + drop * 0.15,
+        rShoulderZ: -0.18 - slope * 0.28,
+        lShoulderZ: 0.18 + slope * 0.28,
+        rShoulderY: 0.45 - slope * 0.35,
+        lShoulderY: -0.45 + slope * 0.35,
+        rElbowX: -1.92 + drop * 0.55,
+        lElbowX: -1.92 + drop * 0.55,
+        rWristY: HALF * (1 - slope * 0.2),
+        lWristY: -HALF * (1 - slope * 0.2),
+        rFingers: [0.04, 0.03, 0.03, 0.03, 0.03],
+        lFingers: [0.04, 0.03, 0.03, 0.03, 0.03],
+      };
+    }
+    case 'happy_brush': {
+      const k = (1 - Math.cos(t * 2.6)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.35 - k * 0.2,
+        lShoulderX: -0.35 - k * 0.2,
+        rShoulderZ: -0.24,
+        lShoulderZ: 0.24,
+        rShoulderY: 0.55,
+        lShoulderY: -0.55,
+        rElbowX: -1.32 - k * 0.52,
+        lElbowX: -1.32 - k * 0.52,
+        rWristY: 0.2,
+        lWristY: -0.2,
+        rFingers: [0.04, 0.03, 0.03, 0.03, 0.03],
+        lFingers: [0.04, 0.03, 0.03, 0.03, 0.03],
+        browLift: 0.015 * k,
+      };
+    }
+    case 'love_hug': {
+      const k = (1 - Math.cos(t * 2.0)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.35 - k * 0.25,
+        lShoulderX: -0.35 - k * 0.25,
+        rShoulderZ: -0.82 + k * 0.65,
+        lShoulderZ: 0.82 - k * 0.65,
+        rShoulderY: -0.15 + k * 0.92,
+        lShoulderY: 0.15 - k * 0.92,
+        rElbowX: -0.9 - k * 0.95,
+        lElbowX: -0.9 - k * 0.95,
+        rWristY: 0.4,
+        lWristY: -0.4,
+        rFingers: [0.08, 0.05, 0.05, 0.05, 0.05],
+        lFingers: [0.08, 0.05, 0.05, 0.05, 0.05],
+        headX: 0.08 * k,
+      };
+    }
     case 'point_self':
       return {
         ...base,
@@ -137,13 +376,16 @@ export function getPoseTargets(key: string, t: number): PoseTargets {
         headX: Math.sin(t * 3.6) * 0.12,
       };
     case 'pinch_no':
+    case 'no_wag':
       return {
         ...base,
-        rShoulderZ: -0.45,
-        rShoulderX: -0.45,
-        rElbowX: -1.25,
-        rFingers: [0.7 + Math.sin(t * 4) * 0.3, 0.4 + Math.sin(t * 4) * 0.3, 0.4, 1.45, 1.45],
-        headY: Math.sin(t * 3) * 0.16,
+        rShoulderZ: -0.42,
+        rShoulderX: -0.48,
+        rElbowX: -1.48,
+        rWristY: Math.PI * 0.85,
+        rWristZ: Math.sin(t * 4.5) * 0.34,
+        rFingers: [1.2, 0.04, 1.45, 1.45, 1.45],
+        headY: Math.sin(t * 3.5) * 0.18,
       };
     case 'pull_want':
       return {
@@ -505,8 +747,19 @@ export function getPoseTargets(key: string, t: number): PoseTargets {
         rElbowX: -2.45 + Math.cos(t * 3.2) * 0.1,
         rFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
       };
-    case 'call_me':
-      return { ...raised, rFingers: [0.05, 1.45, 1.45, 1.45, 0.05] };
+    case 'call_me': {
+      const k = (1 - Math.cos(t * 2.1)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.4 - k * 0.32,
+        rShoulderZ: -0.25 - k * 0.16,
+        rShoulderY: 0.25,
+        rElbowX: -1.35 - k * 0.92,
+        rWristY: Math.PI * 0.78,
+        rFingers: [0.05, 1.45, 1.45, 1.45, 0.05],
+        headY: -0.08 * k,
+      };
+    }
     case 'love_you':
       return { ...raised, rFingers: [0.05, 0.05, 1.45, 1.45, 0.05] };
     default:
@@ -520,13 +773,29 @@ export function getPoseTargets(key: string, t: number): PoseTargets {
 const ANIMATED = new Set([
   'idle',
   'wave_hello',
+  'goodbye_wave',
+  'namaste_press',
+  'good_morning',
   'thank_you',
   'please_chest',
   'sorry_chest',
+  'sorry_ears',
+  'welcome_sweep',
+  'excuse_chin',
+  'good_night',
+  'hungry_slide',
+  'sleep_face',
+  'hospital_cross',
+  'accident_crash',
+  'fire_flames',
+  'home_roof',
+  'happy_brush',
+  'love_hug',
   'point_self',
   'point_forward',
   'nod_fist',
   'pinch_no',
+  'no_wag',
   'pull_want',
   'hook_need',
   'water_chin',

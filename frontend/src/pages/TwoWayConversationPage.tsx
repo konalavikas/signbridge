@@ -53,12 +53,36 @@ function normalizeRoomCodeInput(raw: string): string {
   return raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'SIGNBRIDGE-ROOM-1';
 }
 
+function normalizeServerUrl(raw: string): string {
+  return raw.trim().replace(/\/+$/, '');
+}
+
+function isLocalHostOrigin(): boolean {
+  if (typeof window === 'undefined') return true;
+  const host = window.location.hostname;
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.startsWith('192.168.') ||
+    host.startsWith('10.') ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  );
+}
+
+const SYNC_URL_STORAGE_KEY = 'signbridge_sync_server_url';
+
 export const TwoWayConversationPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const initialRoomParam = searchParams.get('room');
   const initialRoleParam = searchParams.get('role');
+  const initialApiParam = searchParams.get('api');
   const resolvedInitialRole: 'both' | 'deaf' | 'hearing' =
     initialRoleParam === 'deaf' || initialRoleParam === 'hearing' ? initialRoleParam : 'both';
+  const storedSyncUrl =
+    typeof window !== 'undefined' ? window.localStorage.getItem(SYNC_URL_STORAGE_KEY) || '' : '';
+  const defaultSyncUrl = normalizeServerUrl(
+    initialApiParam || storedSyncUrl || import.meta.env.VITE_API_BASE_URL || ''
+  );
 
   const { recognition, setRecognition, addToken, clearSentence, sentenceResult } =
     useTranslatorStore();
@@ -82,16 +106,20 @@ export const TwoWayConversationPage: React.FC = () => {
   const [roomId, setRoomId] = useState(
     initialRoomParam ? normalizeRoomCodeInput(initialRoomParam) : 'SB-ROOM1'
   );
+  const [syncServerUrl, setSyncServerUrl] = useState(defaultSyncUrl);
   const [displayName, setDisplayName] = useState('');
   const [deviceRole, setDeviceRole] = useState<'both' | 'deaf' | 'hearing'>(resolvedInitialRole);
   const [wsConnected, setWsConnected] = useState(false);
+  const [syncMode, setSyncMode] = useState<'none' | 'cloud' | 'local-tabs'>('none');
   const [wsParticipants, setWsParticipants] = useState<number>(0);
   const [wsMembers, setWsMembers] = useState<RoomMember[]>([]);
+  const [wsStatusNote, setWsStatusNote] = useState<string | null>(null);
   const [wsError, setWsError] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
   const [codeCopied, setCodeCopied] = useState(false);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
+  const broadcastRef = useRef<BroadcastChannel | null>(null);
   const autoJoinedRef = useRef(false);
   const clientIdRef = useRef(`client-${Math.random().toString(36).slice(2, 10)}`);
 
@@ -104,98 +132,197 @@ export const TwoWayConversationPage: React.FC = () => {
   }, [signLanguage]);
 
   useEffect(() => {
+    if (initialApiParam && typeof window !== 'undefined') {
+      window.localStorage.setItem(SYNC_URL_STORAGE_KEY, normalizeServerUrl(initialApiParam));
+    }
+  }, [initialApiParam]);
+
+  useEffect(() => {
     return () => {
       wsRef.current?.close();
+      broadcastRef.current?.close();
     };
   }, []);
 
+  const handleIncomingSyncPayload = useCallback(
+    async (data: Record<string, unknown>) => {
+      if (data.type === 'room_status' && typeof data.participants === 'number') {
+        setWsParticipants(data.participants);
+        if (Array.isArray(data.members)) {
+          setWsMembers(data.members as RoomMember[]);
+        }
+        return;
+      }
+      if (data.clientId === clientIdRef.current) return;
+
+      if (data.type === 'tab_hello') {
+        setWsParticipants((p) => Math.max(2, p));
+        return;
+      }
+
+      if (data.sender === 'deaf_signer' && typeof data.originalText === 'string') {
+        const translated = (data.translatedText as Record<'en' | 'te' | 'hi', string>) || {
+          en: data.originalText,
+          te: data.originalText,
+          hi: data.originalText,
+        };
+        const spokenText = translated[speech.language] || data.originalText;
+        speechService.speak(spokenText, speech.language, {
+          rate: speech.speechRate,
+          volume: speech.volume,
+          voiceURI: speech.selectedVoiceURI,
+          fallbackEnglishText: data.originalText,
+        });
+        await addMessage({
+          sender: 'deaf_signer',
+          senderName: typeof data.senderName === 'string' ? data.senderName : undefined,
+          rawSigns: Array.isArray(data.rawSigns) ? (data.rawSigns as string[]) : [],
+          originalText: data.originalText,
+          translatedText: translated,
+          selectedLanguage: (data.selectedLanguage as 'en' | 'te' | 'hi') || speech.language,
+          confirmed: true,
+        });
+      } else if (data.sender === 'hearing_speaker' && typeof data.originalText === 'string') {
+        const reverse = translateTextToAsl(data.originalText);
+        setLastHearingReply(data.originalText);
+        setActiveReplaySigns(reverse.matchedSigns);
+        setActiveUnsupported(reverse.unsupportedTokens);
+        const translated = (data.translatedText as Record<'en' | 'te' | 'hi', string>) || {
+          en: data.originalText,
+          te: data.originalText,
+          hi: data.originalText,
+        };
+        await addMessage({
+          sender: 'hearing_speaker',
+          senderName: typeof data.senderName === 'string' ? data.senderName : undefined,
+          originalText: data.originalText,
+          translatedText: translated,
+          selectedLanguage: (data.selectedLanguage as 'en' | 'te' | 'hi') || speech.language,
+          matchedSignIds: reverse.matchedSigns.map((s) => s.id),
+          unsupportedTokens: reverse.unsupportedTokens,
+          confirmed: true,
+        });
+      }
+    },
+    [addMessage, speech.language, speech.selectedVoiceURI, speech.speechRate, speech.volume]
+  );
+
+  const activateLocalTabFallback = useCallback(
+    (cleanRoom: string, reason?: string) => {
+      if (broadcastRef.current) {
+        broadcastRef.current.close();
+        broadcastRef.current = null;
+      }
+      if (typeof BroadcastChannel !== 'undefined') {
+        const bc = new BroadcastChannel(`signbridge-room-${cleanRoom}`);
+        bc.onmessage = (ev) => {
+          if (ev.data && typeof ev.data === 'object') {
+            void handleIncomingSyncPayload(ev.data as Record<string, unknown>);
+          }
+        };
+        bc.postMessage({ type: 'tab_hello', clientId: clientIdRef.current });
+        broadcastRef.current = bc;
+        setSyncMode('local-tabs');
+        setWsConnected(true);
+        setWsParticipants((p) => Math.max(1, p));
+        setWsError(null);
+        setWsStatusNote(
+          reason ||
+            'Same-browser multi-tab sync active. For two separate devices over the internet, paste your Render backend URL below (or set VITE_API_BASE_URL in Vercel).'
+        );
+      } else {
+        setWsConnected(false);
+        setSyncMode('none');
+        setWsError(
+          reason ||
+            'No WebSocket backend URL configured. Deploy the FastAPI backend (e.g. Render) and enter its URL below.'
+        );
+      }
+    },
+    [handleIncomingSyncPayload]
+  );
+
   const connectToRoom = useCallback(
-    (targetRoom: string, explicitName?: string, explicitRole?: 'both' | 'deaf' | 'hearing') => {
+    async (targetRoom: string, explicitName?: string, explicitRole?: 'both' | 'deaf' | 'hearing') => {
       const cleanRoom = normalizeRoomCodeInput(targetRoom);
       setRoomId(cleanRoom);
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
       }
+      if (broadcastRef.current) {
+        broadcastRef.current.close();
+        broadcastRef.current = null;
+      }
       setWsError(null);
+      setWsStatusNote(null);
+
+      const effectiveApi = normalizeServerUrl(syncServerUrl);
+      if (typeof window !== 'undefined' && effectiveApi) {
+        window.localStorage.setItem(SYNC_URL_STORAGE_KEY, effectiveApi);
+      }
+
+      if (!effectiveApi && !isLocalHostOrigin()) {
+        activateLocalTabFallback(
+          cleanRoom,
+          'Deployed static site has no backend URL set yet — same-browser multi-tab sync is active. Enter your Render backend URL below (or configure VITE_API_BASE_URL in Vercel) for cross-device chat.'
+        );
+        return;
+      }
 
       const activeName = (explicitName ?? displayName).trim() || 'Guest';
       const activeRole = explicitRole ?? deviceRole;
       const query = `?name=${encodeURIComponent(activeName)}&role=${encodeURIComponent(activeRole)}`;
-      const configuredApi = import.meta.env.VITE_API_BASE_URL;
-      const wsUrl = configuredApi
-        ? `${configuredApi.replace(/^http/, 'ws')}/ws/conversation/${cleanRoom}${query}`
+
+      if (effectiveApi && effectiveApi.startsWith('http')) {
+        setWsStatusNote('Connecting to backend sync server (waking Render if idle)...');
+        try {
+          await fetch(`${effectiveApi}/api/health`);
+        } catch {
+          // Proceed to WebSocket attempt or fallback cleanly on socket error
+        }
+      }
+
+      const wsUrl = effectiveApi
+        ? `${effectiveApi.replace(/^http/, 'ws')}/ws/conversation/${cleanRoom}${query}`
         : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws/conversation/${cleanRoom}${query}`;
 
       const socket = new WebSocket(wsUrl);
 
       socket.onopen = () => {
         setWsConnected(true);
+        setSyncMode('cloud');
+        setWsStatusNote(null);
         setWsError(null);
       };
-      socket.onclose = () => {
+      socket.onclose = (ev) => {
+        wsRef.current = null;
+        if (!ev.wasClean && !effectiveApi && !isLocalHostOrigin()) {
+          return;
+        }
         setWsConnected(false);
+        setSyncMode('none');
         setWsParticipants(0);
         setWsMembers([]);
-        wsRef.current = null;
       };
       socket.onerror = () => {
-        setWsConnected(false);
-        setWsError('Could not connect to live sync server. Make sure the SignBridge backend is running.');
+        if (!effectiveApi) {
+          activateLocalTabFallback(
+            cleanRoom,
+            'Backend sync server offline locally — switched to same-browser tab sync. Start FastAPI (`uvicorn app.main:app --port 8000`) or enter your Render URL for cross-device sync.'
+          );
+        } else {
+          setWsConnected(false);
+          setSyncMode('none');
+          setWsError(
+            `Could not reach sync server at ${effectiveApi}. Check that your Render backend is awake and supports WebSockets.`
+          );
+        }
       };
       socket.onmessage = async (event) => {
         try {
-          const data = JSON.parse(event.data);
-          if (data.type === 'room_status' && typeof data.participants === 'number') {
-            setWsParticipants(data.participants);
-            if (Array.isArray(data.members)) {
-              setWsMembers(data.members);
-            }
-            return;
-          }
-          if (data.clientId === clientIdRef.current) return;
-          if (data.sender === 'deaf_signer' && data.originalText) {
-            const spokenText =
-              data.translatedText?.[speech.language] || data.originalText;
-            speechService.speak(spokenText, speech.language, {
-              rate: speech.speechRate,
-              volume: speech.volume,
-              voiceURI: speech.selectedVoiceURI,
-              fallbackEnglishText: data.originalText,
-            });
-            await addMessage({
-              sender: 'deaf_signer',
-              senderName: typeof data.senderName === 'string' ? data.senderName : undefined,
-              rawSigns: Array.isArray(data.rawSigns) ? data.rawSigns : [],
-              originalText: data.originalText,
-              translatedText: data.translatedText || {
-                en: data.originalText,
-                te: data.originalText,
-                hi: data.originalText,
-              },
-              selectedLanguage: data.selectedLanguage || speech.language,
-              confirmed: true,
-            });
-          } else if (data.sender === 'hearing_speaker' && data.originalText) {
-            const reverse = translateTextToAsl(data.originalText);
-            setLastHearingReply(data.originalText);
-            setActiveReplaySigns(reverse.matchedSigns);
-            setActiveUnsupported(reverse.unsupportedTokens);
-            await addMessage({
-              sender: 'hearing_speaker',
-              senderName: typeof data.senderName === 'string' ? data.senderName : undefined,
-              originalText: data.originalText,
-              translatedText: data.translatedText || {
-                en: data.originalText,
-                te: data.originalText,
-                hi: data.originalText,
-              },
-              selectedLanguage: data.selectedLanguage || speech.language,
-              matchedSignIds: reverse.matchedSigns.map((s) => s.id),
-              unsupportedTokens: reverse.unsupportedTokens,
-              confirmed: true,
-            });
-          }
+          const data = JSON.parse(event.data) as Record<string, unknown>;
+          await handleIncomingSyncPayload(data);
         } catch {
           // Ignore malformed non-JSON frames
         }
@@ -203,13 +330,13 @@ export const TwoWayConversationPage: React.FC = () => {
 
       wsRef.current = socket;
     },
-    [addMessage, deviceRole, displayName, speech.language, speech.selectedVoiceURI, speech.speechRate, speech.volume]
+    [activateLocalTabFallback, deviceRole, displayName, handleIncomingSyncPayload, syncServerUrl]
   );
 
   useEffect(() => {
     if (initialRoomParam && !autoJoinedRef.current) {
       autoJoinedRef.current = true;
-      connectToRoom(initialRoomParam);
+      void connectToRoom(initialRoomParam);
     }
   }, [connectToRoom, initialRoomParam]);
 
@@ -228,31 +355,37 @@ export const TwoWayConversationPage: React.FC = () => {
   const handleCreateRoom = async () => {
     setIsCreatingRoom(true);
     let generated = '';
-    try {
-      const configuredApi = import.meta.env.VITE_API_BASE_URL || '';
-      const res = await fetch(`${configuredApi}/api/rooms`, { method: 'POST' });
-      if (res.ok) {
-        const json = (await res.json()) as { room_code?: string };
-        if (json.room_code) generated = json.room_code;
+    const effectiveApi = normalizeServerUrl(syncServerUrl);
+    if (effectiveApi || isLocalHostOrigin()) {
+      try {
+        const res = await fetch(`${effectiveApi}/api/rooms`, { method: 'POST' });
+        if (res.ok) {
+          const json = (await res.json()) as { room_code?: string };
+          if (json.room_code) generated = json.room_code;
+        }
+      } catch {
+        // Fallback cleanly to local generated code
       }
-    } catch {
-      // Fallback cleanly to local generated code
     }
     const finalCode = normalizeRoomCodeInput(generated || generateLocalRoomCode());
     setIsCreatingRoom(false);
-    connectToRoom(finalCode);
+    await connectToRoom(finalCode);
   };
 
   const toggleWebSocketRoom = useCallback(() => {
-    if (wsRef.current && wsConnected) {
-      wsRef.current.close();
+    if (wsConnected) {
+      wsRef.current?.close();
       wsRef.current = null;
+      broadcastRef.current?.close();
+      broadcastRef.current = null;
       setWsConnected(false);
+      setSyncMode('none');
       setWsParticipants(0);
       setWsMembers([]);
+      setWsStatusNote(null);
       return;
     }
-    connectToRoom(roomId);
+    void connectToRoom(roomId);
   }, [connectToRoom, roomId, wsConnected]);
 
   const handleCopyRoomCode = async () => {
@@ -268,7 +401,9 @@ export const TwoWayConversationPage: React.FC = () => {
 
   const handleCopyInviteLink = async () => {
     const cleanRoom = normalizeRoomCodeInput(roomId);
-    const inviteUrl = `${window.location.origin}/conversation?room=${encodeURIComponent(cleanRoom)}`;
+    const effectiveApi = normalizeServerUrl(syncServerUrl);
+    const apiQuery = effectiveApi ? `&api=${encodeURIComponent(effectiveApi)}` : '';
+    const inviteUrl = `${window.location.origin}/conversation?room=${encodeURIComponent(cleanRoom)}${apiQuery}`;
     try {
       await navigator.clipboard?.writeText(inviteUrl);
       setLinkCopied(true);
@@ -349,6 +484,15 @@ export const TwoWayConversationPage: React.FC = () => {
         })
       );
     }
+    broadcastRef.current?.postMessage({
+      clientId: clientIdRef.current,
+      sender: 'deaf_signer',
+      senderName: senderName || 'Deaf Signer',
+      rawSigns: tokens,
+      originalText: confirmedText,
+      translatedText,
+      selectedLanguage: speech.language,
+    });
     clearSentence();
   };
 
@@ -386,6 +530,14 @@ export const TwoWayConversationPage: React.FC = () => {
         })
       );
     }
+    broadcastRef.current?.postMessage({
+      clientId: clientIdRef.current,
+      sender: 'hearing_speaker',
+      senderName: senderName || 'Hearing Speaker',
+      originalText: text,
+      translatedText,
+      selectedLanguage: speech.language,
+    });
     setHearingInput('');
   };
 
@@ -582,13 +734,30 @@ export const TwoWayConversationPage: React.FC = () => {
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Your name (optional)"
               aria-label="Your participant name"
-              className="w-40 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 outline-none focus:border-[var(--accent-primary)]"
+              className="w-36 sm:w-40 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 outline-none focus:border-[var(--accent-primary)]"
+            />
+            <input
+              type="url"
+              value={syncServerUrl}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSyncServerUrl(v);
+                if (typeof window !== 'undefined') {
+                  window.localStorage.setItem(SYNC_URL_STORAGE_KEY, normalizeServerUrl(v));
+                }
+              }}
+              disabled={wsConnected}
+              placeholder="Backend URL (e.g. https://...onrender.com)"
+              aria-label="Sync server backend URL"
+              className="w-56 sm:w-64 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 outline-none focus:border-[var(--accent-primary)] disabled:opacity-60"
             />
             <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)]">
               {wsConnected ? (
                 <>
                   <Radio className="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
-                  <strong className="text-emerald-500">{wsParticipants || 1} online</strong>
+                  <strong className="text-emerald-500">
+                    {syncMode === 'local-tabs' ? 'Tab Sync On' : `${wsParticipants || 1} online`}
+                  </strong>
                 </>
               ) : (
                 <>
@@ -600,13 +769,15 @@ export const TwoWayConversationPage: React.FC = () => {
           </div>
         </div>
 
-        {(wsConnected || wsError) && (
+        {(wsConnected || wsError || wsStatusNote) && (
           <div
             role="status"
             className={`rounded-xl border px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 ${
               wsError
                 ? 'bg-rose-500/10 border-rose-500/35 text-rose-400'
-                : 'bg-emerald-500/10 border-emerald-500/35 text-emerald-500'
+                : syncMode === 'local-tabs'
+                  ? 'bg-amber-500/10 border-amber-500/35 text-amber-300'
+                  : 'bg-emerald-500/10 border-emerald-500/35 text-emerald-500'
             }`}
           >
             <div className="flex flex-wrap items-center gap-2">
@@ -619,7 +790,11 @@ export const TwoWayConversationPage: React.FC = () => {
                     Room Code: <strong className="font-mono tracking-wider text-sm">{normalizeRoomCodeInput(roomId)}</strong>
                   </span>
                   <span className="text-[var(--text-secondary)]">
-                    • {wsParticipants >= 2 ? `${wsParticipants} users connected in live chat` : 'Share this code or link so 2+ users can join'}
+                    •{' '}
+                    {wsStatusNote ||
+                      (wsParticipants >= 2
+                        ? `${wsParticipants} users connected in live chat`
+                        : 'Share this code or link so 2+ users can join')}
                   </span>
                 </>
               )}

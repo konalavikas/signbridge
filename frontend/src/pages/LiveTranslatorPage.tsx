@@ -14,6 +14,7 @@ import { useSettingsStore } from '../stores/useSettingsStore';
 import { recognitionPipeline } from '../services/ai/signClassifier';
 import { indexedDbService } from '../services/indexedDbService';
 import { speechService } from '../services/speechService';
+import { getApiBaseUrl } from '../services/apiConfig';
 import {
   refineSentenceWithBackend,
   translateWithBackend,
@@ -98,7 +99,7 @@ export const LiveTranslatorPage: React.FC = () => {
     try {
       let finalSentence =
         state.editedSentence.trim() || state.sentenceResult.suggestedSentence;
-      const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+      const apiBase = getApiBaseUrl();
 
       if (recSettings.useLlmRefinement && isOnline && state.tokens.length >= 2) {
         const refined = await refineSentenceWithBackend(
@@ -318,7 +319,7 @@ export const LiveTranslatorPage: React.FC = () => {
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              ISL A–Z Fingerspelling
+              {t.translator.alphabetsBtn}
             </button>
             <button
               type="button"
@@ -332,7 +333,7 @@ export const LiveTranslatorPage: React.FC = () => {
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              Numbers (0–10)
+              {t.translator.numbersBtn}
             </button>
           </div>
 
@@ -390,7 +391,7 @@ export const LiveTranslatorPage: React.FC = () => {
               onChange={(e) => updateRecognition({ enableDemoMode: e.target.checked })}
               className="rounded border-[var(--border-color)]"
             />
-            <span>Demo Controls</span>
+            <span>{t.translator.demoControls}</span>
           </label>
         </div>
       </div>
@@ -399,10 +400,10 @@ export const LiveTranslatorPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-                Indian Sign Language (ISL) • Drive Video Library &amp; Custom Calibration
+                {t.translator.islBannerTitle}
               </span>
               <p className="text-xs text-[var(--text-secondary)]">
-                Tap a common ISL gloss to add/speak it, record your own regional ISL sign in Calibration, or inspect verified A–Z ISL Drive videos.
+                {t.translator.islBannerDesc}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -411,21 +412,21 @@ export const LiveTranslatorPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-xs font-semibold transition-colors"
               >
                 <Sliders className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                Calibrate Custom ISL Signs
+                {t.translator.calibrateCustomBtn}
               </Link>
               <Link
                 to="/dictionary"
                 className="btn-gold-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
-                Browse 27 ISL Drive Folders
+                {t.translator.browseFoldersBtn}
               </Link>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-semibold text-[var(--text-secondary)] mr-1">
-              {tokens.length > 0 ? 'ISL Drive Videos for Signed Sentence:' : 'Quick ISL Signs:'}
+              {tokens.length > 0 ? t.translator.driveVideosForSentenceLabel : t.translator.quickSignsLabel}
             </span>
             {tokens.length > 0
               ? getIslDriveFoldersForText(tokens).map(({ token, folder }) => (
@@ -541,7 +542,7 @@ export const LiveTranslatorPage: React.FC = () => {
                         </motion.span>
                       ))
                   ) : (
-                    <span className="text-[var(--text-secondary)]">Sign multiple words to form a sentence...</span>
+                    <span className="text-[var(--text-secondary)]">{t.translator.signPlaceholder}</span>
                   )}
                 </div>
               </div>

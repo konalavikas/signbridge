@@ -12,6 +12,7 @@ import { mediapipeService } from '../../services/ai/mediapipeService';
 import { HAND_CONNECTIONS } from '../../services/ai/landmarkProcessor';
 import type { FrameLandmarks, LandmarkPoint } from '../../types/sign';
 import { useSettingsStore } from '../../stores/useSettingsStore';
+import { useT } from '../../i18n/translations';
 
 interface WebcamSignCanvasProps {
   onFrameLandmarks?: (frame: FrameLandmarks | null, fps: number) => void;
@@ -24,6 +25,7 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
   onCameraStateChange,
   compact = false,
 }) => {
+  const { t } = useT();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -253,11 +255,11 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
             aria-hidden="true"
           />
           <span className="font-semibold text-slate-200">
-            {isActive ? 'Camera Live • Local Landmark Processing' : 'Camera Standby'}
+            {isActive ? t.camera.liveProcessing : t.camera.standby}
           </span>
           {isActive && (
             <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300">
-              Hands: {handsCount}
+              {t.camera.hands}: {handsCount}
             </span>
           )}
         </div>
@@ -271,7 +273,7 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
               aria-label="Switch camera"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Switch</span>
+              <span>{t.camera.switchCam}</span>
             </button>
           )}
           <button
@@ -306,9 +308,9 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
               <Video className="w-7 h-7" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-white">Camera Ready for ISL Recognition</h3>
+              <h3 className="text-base font-semibold text-white">{t.camera.readyTitle}</h3>
               <p className="text-xs text-[#B8B3A9] mt-1">
-                Video stays on your device. Only normalized hand landmarks are processed in the browser.
+                {t.camera.readyDesc}
               </p>
             </div>
             <button
@@ -318,7 +320,7 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
               className="btn-gold-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl disabled:opacity-60 font-semibold text-sm transition-all"
             >
               <Camera className="w-4 h-4" />
-              <span>{isLoadingModel ? 'Initializing Vision Models...' : 'Start Camera'}</span>
+              <span>{isLoadingModel ? t.camera.initializingModels : t.camera.startCamera}</span>
             </button>
           </div>
         )}
@@ -330,13 +332,13 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
             className="absolute top-3 left-3 right-3 flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-950/90 border border-amber-500/50 text-amber-200 text-xs"
           >
             <SunDim className="w-4 h-4 shrink-0" />
-            <span>Low lighting detected ({lightingScore}%). Move to a brighter area for reliable tracking.</span>
+            <span>{t.camera.lowLightingPrefix} ({lightingScore}%). {t.camera.lowLightingSuffix}</span>
           </div>
         )}
 
         {isActive && handsCount === 0 && (
           <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-slate-900/85 border border-slate-700 text-slate-200 text-xs">
-            Position your hands within chest-to-shoulder frame
+            {t.camera.positionHands}
           </div>
         )}
       </div>
@@ -351,7 +353,7 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
       {isActive && (
         <div className="px-4 py-2.5 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between gap-3">
           <span className="text-xs text-slate-400">
-            Lighting quality: <strong className="text-slate-200">{lightingScore}%</strong>
+            {t.camera.lightingQuality}: <strong className="text-slate-200">{lightingScore}%</strong>
           </span>
           <button
             type="button"
@@ -359,7 +361,7 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold"
           >
             <CameraOff className="w-3.5 h-3.5" />
-            <span>Stop Camera</span>
+            <span>{t.camera.stopCamera}</span>
           </button>
         </div>
       )}

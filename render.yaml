@@ -13,3 +13,5 @@ services:
         value: "60"
       - key: DATABASE_URL
         value: sqlite:///./signbridge_feedback.db
+      - key: GEMINI_API_KEY
+        sync: false

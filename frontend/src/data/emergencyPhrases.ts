@@ -4,6 +4,7 @@ export const DEFAULT_EMERGENCY_PHRASES: EmergencyPhrase[] = [
   {
     id: 'emg-help',
     gloss: 'HELP',
+    emoji: '🆘',
     category: 'safety',
     text: {
       en: 'I need help.',
@@ -14,6 +15,7 @@ export const DEFAULT_EMERGENCY_PHRASES: EmergencyPhrase[] = [
   {
     id: 'emg-doctor',
     gloss: 'DOCTOR',
+    emoji: '🩺',
     category: 'medical',
     text: {
       en: 'I need a doctor.',
@@ -24,6 +26,7 @@ export const DEFAULT_EMERGENCY_PHRASES: EmergencyPhrase[] = [
   {
     id: 'emg-water',
     gloss: 'WATER',
+    emoji: '💧',
     category: 'medical',
     text: {
       en: 'I need water.',
@@ -34,6 +37,7 @@ export const DEFAULT_EMERGENCY_PHRASES: EmergencyPhrase[] = [
   {
     id: 'emg-pain',
     gloss: 'PAIN',
+    emoji: '🤕',
     category: 'medical',
     text: {
       en: 'I am in pain.',
@@ -44,6 +48,7 @@ export const DEFAULT_EMERGENCY_PHRASES: EmergencyPhrase[] = [
   {
     id: 'emg-family',
     gloss: 'FAMILY',
+    emoji: '👨‍👩‍👧‍👦',
     category: 'safety',
     text: {
       en: 'Please contact my family.',
@@ -54,6 +59,7 @@ export const DEFAULT_EMERGENCY_PHRASES: EmergencyPhrase[] = [
   {
     id: 'emg-deaf',
     gloss: 'DEAF',
+    emoji: '🧏',
     category: 'communication',
     text: {
       en: 'I cannot hear you.',
@@ -64,6 +70,7 @@ export const DEFAULT_EMERGENCY_PHRASES: EmergencyPhrase[] = [
   {
     id: 'emg-write',
     gloss: 'WRITE',
+    emoji: '✍️',
     category: 'communication',
     text: {
       en: 'Please write your message.',
@@ -72,18 +79,20 @@ export const DEFAULT_EMERGENCY_PHRASES: EmergencyPhrase[] = [
     },
   },
   {
-    id: 'emg-interpreter',
-    gloss: 'INTERPRETER',
-    category: 'communication',
+    id: 'emg-medicine',
+    gloss: 'MEDICINE',
+    emoji: '💊',
+    category: 'medical',
     text: {
-      en: 'Please contact an interpreter.',
-      te: 'దయచేసి సైన్ లాంగ్వేజ్ అనువాదకుడిని సంప్రదించండి.',
-      hi: 'कृपया एक सांकेतिक भाषा दुभाषिए से संपर्क करें।',
+      en: 'I need medicine.',
+      te: 'నాకు మందులు కావాలి.',
+      hi: 'मुझे दवाई चाहिए।',
     },
   },
   {
     id: 'emg-lost',
     gloss: 'LOST',
+    emoji: '🧭',
     category: 'safety',
     text: {
       en: 'I am lost.',

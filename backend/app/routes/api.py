@@ -1,5 +1,6 @@
 import os
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import Response
 from app.schemas.api import (
     FeedbackRequest,
     FeedbackResponse,
@@ -12,9 +13,11 @@ from app.schemas.api import (
 from app.services.feedback_db import count_feedback, save_feedback
 from app.services.rate_limiter import SlidingWindowRateLimiter
 from app.services.sentence_refiner import (
+    _get_gemini_api_key,
     refine_sentence_constrained,
     translate_text_constrained,
 )
+from app.services.tts_service import SUPPORTED_TTS_LANGS, synthesize_tts_mp3
 
 router = APIRouter(prefix="/api", tags=["signbridge"])
 rate_limiter = SlidingWindowRateLimiter(
@@ -32,7 +35,7 @@ async def health() -> HealthResponse:
     return HealthResponse(
         status="ok",
         service="SignBridge AI Backend",
-        gemini_configured=bool(os.getenv("GEMINI_API_KEY", "").strip()),
+        gemini_configured=bool(_get_gemini_api_key()),
     )
 
 
@@ -91,3 +94,25 @@ async def submit_feedback(payload: FeedbackRequest) -> FeedbackResponse:
 @router.get("/feedback/stats")
 async def feedback_stats() -> dict:
     return {"consented_feedback_count": count_feedback()}
+
+
+@router.get("/tts", dependencies=[Depends(enforce_rate_limit)])
+async def text_to_speech(
+    text: str = Query(..., min_length=1, max_length=600),
+    lang: str = Query("te"),
+) -> Response:
+    norm_lang = lang.strip().lower()
+    if norm_lang not in SUPPORTED_TTS_LANGS:
+        raise HTTPException(status_code=400, detail="Unsupported language. Use en, te, or hi.")
+    try:
+        mp3_bytes = await synthesize_tts_mp3(text, norm_lang)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"TTS synthesis unavailable: {exc}") from exc
+
+    return Response(
+        content=mp3_bytes,
+        media_type="audio/mpeg",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )

@@ -235,6 +235,87 @@ export function getPoseTargets(key: string, t: number): PoseTargets {
         lFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
         headX: 0.08,
       };
+    case 'family_circle': {
+      const sweep = Math.sin(t * 2.2);
+      return {
+        ...base,
+        rShoulderX: -0.5,
+        lShoulderX: -0.5,
+        rShoulderZ: -0.32 - (1 + sweep) * 0.14,
+        lShoulderZ: 0.32 + (1 + sweep) * 0.14,
+        rShoulderY: 0.35 - sweep * 0.25,
+        lShoulderY: -0.35 + sweep * 0.25,
+        rElbowX: -1.25,
+        lElbowX: -1.25,
+        rWristY: HALF * 0.7,
+        lWristY: -HALF * 0.7,
+        rFingers: [0.35, 0.35, 0.35, 0.35, 0.35],
+        lFingers: [0.35, 0.35, 0.35, 0.35, 0.35],
+      };
+    }
+    case 'deaf_ear': {
+      const tap = Math.sin(t * 2.8);
+      return {
+        ...base,
+        rShoulderX: -0.68,
+        rShoulderZ: -0.42,
+        rShoulderY: 0.22 + (1 + tap) * 0.16,
+        rElbowX: -2.22 + tap * 0.14,
+        rWristY: HALF * 0.65,
+        rFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
+        headY: -0.1,
+      };
+    }
+    case 'write_palm':
+      return {
+        ...base,
+        lShoulderX: -0.52,
+        lShoulderZ: 0.28,
+        lShoulderY: -0.38,
+        lElbowX: -1.35,
+        lWristY: -HALF * 0.2,
+        lFingers: [0.05, 0.05, 0.05, 0.05, 0.05],
+        rShoulderX: -0.56,
+        rShoulderZ: -0.22 + Math.sin(t * 3.4) * 0.08,
+        rShoulderY: 0.45,
+        rElbowX: -1.28 + Math.sin(t * 6.8) * 0.06,
+        rWristY: Math.PI * 0.75,
+        rFingers: [0.85, 0.75, 1.35, 1.45, 1.45],
+        headX: 0.06,
+      };
+    case 'medicine_palm':
+      return {
+        ...base,
+        lShoulderX: -0.5,
+        lShoulderZ: 0.26,
+        lShoulderY: -0.42,
+        lElbowX: -1.32,
+        lWristY: -0.2,
+        lFingers: [0.05, 0.05, 0.05, 0.05, 0.05],
+        rShoulderX: -0.54,
+        rShoulderZ: -0.24 + Math.cos(t * 3.4) * 0.07,
+        rShoulderY: 0.48,
+        rElbowX: -1.32 + Math.sin(t * 3.4) * 0.07,
+        rWristY: Math.PI * 0.85,
+        rFingers: [1.1, 0.65, 0.35, 1.45, 1.45],
+        headX: 0.05,
+      };
+    case 'lost_search':
+      return {
+        ...base,
+        rShoulderX: -0.48,
+        lShoulderX: -0.48,
+        rShoulderZ: -0.52,
+        lShoulderZ: 0.52,
+        rElbowX: -1.05,
+        lElbowX: -1.05,
+        rWristY: 0.15 + Math.sin(t * 2.2) * 0.25,
+        lWristY: -0.15 - Math.sin(t * 2.2) * 0.25,
+        rFingers: [0.1, 0.1, 0.1, 0.1, 0.1],
+        lFingers: [0.1, 0.1, 0.1, 0.1, 0.1],
+        headY: Math.sin(t * 2.2) * 0.22,
+        browLift: 0.025,
+      };
     case 'emergency_shake':
       return {
         ...raised,
@@ -453,6 +534,11 @@ const ANIMATED = new Set([
   'help_lift',
   'doctor_pulse',
   'pain_twist',
+  'family_circle',
+  'deaf_ear',
+  'write_palm',
+  'medicine_palm',
+  'lost_search',
   'emergency_shake',
   'name_tap',
   'bathroom_shake',

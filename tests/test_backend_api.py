@@ -39,3 +39,21 @@ def test_feedback_requires_explicit_consent():
         },
     )
     assert resp.status_code == 400
+
+
+def test_tts_rejects_unsupported_language():
+    resp = client.get("/api/tts", params={"text": "hello", "lang": "fr"})
+    assert resp.status_code == 400
+
+
+def test_tts_streams_telugu_audio(monkeypatch):
+    async def fake_synth(text: str, lang: str) -> bytes:
+        assert lang == "te"
+        assert "నమస్కారం" in text
+        return b"ID3-fake-mp3"
+
+    monkeypatch.setattr("app.routes.api.synthesize_tts_mp3", fake_synth)
+    resp = client.get("/api/tts", params={"text": "నమస్కారం", "lang": "te"})
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("audio/mpeg")
+    assert resp.content == b"ID3-fake-mp3"

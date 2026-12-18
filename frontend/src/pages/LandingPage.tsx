@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
+  AlertTriangle,
   ArrowRight,
   BookOpen,
   Camera,
@@ -15,6 +16,10 @@ import {
   Volume2,
 } from 'lucide-react';
 import { ISL_DICTIONARY } from '../data/islDictionary';
+import { DEFAULT_EMERGENCY_PHRASES } from '../data/emergencyPhrases';
+import { getApiBaseUrl } from '../services/apiConfig';
+import { speechService } from '../services/speechService';
+import { useSettingsStore } from '../stores/useSettingsStore';
 import { HeroCalibration } from '../components/animations/HeroCalibration';
 import { SectionStaggerItem } from '../components/animations/SectionTransition';
 import { useT } from '../i18n/translations';
@@ -29,7 +34,8 @@ const FLOATING_PARTICLES = [
 ];
 
 export const LandingPage: React.FC = () => {
-  const { t } = useT();
+  const { t, lang } = useT();
+  const { speech } = useSettingsStore();
   const [feedbackName, setFeedbackName] = useState('');
   const [feedbackSign, setFeedbackSign] = useState('');
   const [feedbackMessage, setFeedbackMessage] = useState('');
@@ -38,7 +44,7 @@ export const LandingPage: React.FC = () => {
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const [consentedCount, setConsentedCount] = useState<number | null>(null);
 
-  const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+  const apiBase = getApiBaseUrl();
 
   useEffect(() => {
     fetch(`${apiBase}/api/feedback/stats`)
@@ -130,6 +136,73 @@ export const LandingPage: React.FC = () => {
 
         <HeroCalibration signCount={ISL_DICTIONARY.length} />
       </section>
+
+      {/* Highlighted Emergency Block */}
+      <SectionStaggerItem>
+        <motion.section
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.4 }}
+          aria-label="Emergency Communication Highlight Block"
+          className="max-w-7xl mx-auto px-4 sm:px-6"
+        >
+          <div className="rounded-3xl border-2 border-rose-500/75 bg-gradient-to-br from-rose-950/60 via-[#221116] to-amber-950/25 p-6 sm:p-7 space-y-5 shadow-[0_0_32px_rgba(244,63,94,0.22)]">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1.5 max-w-2xl">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-200 text-[11px] font-bold uppercase tracking-wider">
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+                  <span>{t.home.emergencyTag}</span>
+                </span>
+                <h2 className="text-2xl font-bold text-white">{t.home.emergencyTitle}</h2>
+                <p className="text-xs sm:text-sm text-rose-100/85">
+                  {t.home.emergencyDesc}
+                </p>
+              </div>
+              <Link
+                to="/emergency"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold shadow-[0_0_20px_rgba(225,29,72,0.4)] transition-all shrink-0"
+              >
+                <AlertTriangle className="w-4 h-4" />
+                <span>{t.home.emergencyBtn}</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+              {DEFAULT_EMERGENCY_PHRASES.map((phrase) => (
+                <button
+                  key={phrase.id}
+                  type="button"
+                  onClick={() =>
+                    speechService.speak(phrase.text[lang] || phrase.text.en, lang, {
+                      rate: speech.speechRate,
+                      volume: speech.volume,
+                      voiceURI: speech.selectedVoiceURI,
+                      fallbackEnglishText: phrase.text.en,
+                    })
+                  }
+                  className="flex items-center gap-2.5 p-3 rounded-2xl border border-rose-500/35 bg-black/40 hover:bg-rose-950/65 hover:border-rose-400 text-left transition-all"
+                >
+                  {phrase.emoji && (
+                    <span aria-hidden="true" className="text-2xl leading-none shrink-0 select-none">
+                      {phrase.emoji}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-rose-300">
+                      {phrase.gloss}
+                    </div>
+                    <div className="text-xs font-semibold text-white truncate">
+                      {phrase.text[lang] || phrase.text.en}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </motion.section>
+      </SectionStaggerItem>
 
       {/* 2. Start ISL Translation */}
       <SectionStaggerItem>

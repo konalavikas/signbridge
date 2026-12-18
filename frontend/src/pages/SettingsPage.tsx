@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Accessibility, Cpu, Shield, Trash2, Volume2 } from 'lucide-react';
+import { Accessibility, Cpu, Server, Shield, Sparkles, Trash2, Volume2 } from 'lucide-react';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { indexedDbService } from '../services/indexedDbService';
 import { speechService } from '../services/speechService';
+import { getApiBaseUrl, setApiBaseUrl } from '../services/apiConfig';
+import { refineSentenceWithBackend } from '../services/sentenceBuilder';
 import type { FontSizeScale, ThemeMode } from '../types/settings';
 import type { SupportedLanguage } from '../types/sign';
 import { useT } from '../i18n/translations';
@@ -23,6 +25,10 @@ export const SettingsPage: React.FC = () => {
 
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [clearedMsg, setClearedMsg] = useState<string | null>(null);
+  const [apiUrlInput, setApiUrlInput] = useState<string>(() => getApiBaseUrl());
+  const [backendStatus, setBackendStatus] = useState<string | null>(null);
+  const [teluguTestMsg, setTeluguTestMsg] = useState<string | null>(null);
+  const [geminiTestMsg, setGeminiTestMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const load = () => {
@@ -38,6 +44,49 @@ export const SettingsPage: React.FC = () => {
     await indexedDbService.clearAllData();
     resetDefaults();
     setClearedMsg('All local calibration samples, history, custom phrases, and preferences deleted.');
+  };
+
+  const handleCheckBackend = async () => {
+    setApiBaseUrl(apiUrlInput);
+    const base = getApiBaseUrl();
+    setBackendStatus('Checking backend health...');
+    try {
+      const resp = await fetch(`${base}/api/health`);
+      if (!resp.ok) {
+        setBackendStatus(`Backend returned HTTP ${resp.status}.`);
+        return;
+      }
+      const data = (await resp.json()) as { status?: string; gemini_configured?: boolean };
+      setBackendStatus(
+        data.gemini_configured
+          ? `Connected to ${base} — Gemini API key configured.`
+          : `Connected to ${base}, but GEMINI_API_KEY is NOT set on backend.`
+      );
+    } catch {
+      setBackendStatus(`Cannot reach ${base}. Make sure FastAPI is running or enter your Render URL.`);
+    }
+  };
+
+  const handleTestGemini = async () => {
+    setApiBaseUrl(apiUrlInput);
+    const base = getApiBaseUrl();
+    setGeminiTestMsg('Testing Gemini grammar refinement...');
+    const res = await refineSentenceWithBackend(['I', 'WATER', 'WANT'], 'I want water', base);
+    setGeminiTestMsg(
+      res.usedLlm
+        ? `Working! "${res.refinedSentence}" (${res.note || 'Gemini OK'})`
+        : res.note || 'Gemini unavailable on backend.'
+    );
+  };
+
+  const handleTestTeluguVoice = () => {
+    const res = speechService.speak('నమస్కారం, నాకు నీళ్ళు కావాలి.', 'te', {
+      rate: speech.speechRate,
+      volume: speech.volume,
+      voiceURI: speech.selectedVoiceURI,
+      fallbackEnglishText: 'Hello, I want water.',
+    });
+    setTeluguTestMsg(res.reason || 'Speaking Telugu audio...');
   };
 
   return (
@@ -193,6 +242,56 @@ export const SettingsPage: React.FC = () => {
             />
           </div>
         </div>
+
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <button
+            type="button"
+            onClick={handleTestTeluguVoice}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+          >
+            <Volume2 className="w-4 h-4" />
+            <span>Test Telugu Voice (తెలుగు)</span>
+          </button>
+          {teluguTestMsg && <span className="text-xs text-indigo-300">{teluguTestMsg}</span>}
+        </div>
+      </section>
+
+      {/* Backend API & Gemini Diagnostics */}
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
+        <div className="flex items-center gap-2 font-semibold text-white">
+          <Server className="w-5 h-5 text-emerald-400" />
+          <h2>Backend Server &amp; Gemini API Connection</h2>
+        </div>
+        <p className="text-xs text-slate-400">
+          Set your local FastAPI URL (default <code>http://localhost:8000</code>) or Render backend URL for Gemini grammar refinement and `/api/tts` Telugu audio.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="url"
+            value={apiUrlInput}
+            onChange={(e) => setApiUrlInput(e.target.value)}
+            placeholder="http://localhost:8000"
+            aria-label="Backend API Base URL"
+            className="flex-1 min-w-[240px] rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white"
+          />
+          <button
+            type="button"
+            onClick={() => void handleCheckBackend()}
+            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-semibold"
+          >
+            Check Health
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleTestGemini()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Test Gemini Key</span>
+          </button>
+        </div>
+        {backendStatus && <p className="text-xs text-slate-200">{backendStatus}</p>}
+        {geminiTestMsg && <p className="text-xs text-emerald-300">{geminiTestMsg}</p>}
       </section>
 
       {/* AI Recognition Thresholds */}

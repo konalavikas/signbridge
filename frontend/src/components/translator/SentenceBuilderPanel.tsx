@@ -14,6 +14,7 @@ import { VoiceWaveform } from '../common/VoiceWaveform';
 import { useTranslatorStore } from '../../stores/useTranslatorStore';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { speechService } from '../../services/speechService';
+import { getApiBaseUrl } from '../../services/apiConfig';
 import {
   refineSentenceWithBackend,
   translateWithBackend,
@@ -73,7 +74,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
           : sentenceResult.translations[speech.language] || confirmed;
 
       if (speech.language !== 'en' && isOnline) {
-        const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+        const apiBase = getApiBaseUrl();
         const tr = await translateWithBackend(confirmed, speech.language, apiBase);
         if (tr.usedLlm && tr.translatedText) {
           textToSpeak = tr.translatedText;
@@ -131,7 +132,7 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
   const handleLlmRefine = async () => {
     if (!editedSentence.trim()) return;
     setIsRefining(true);
-    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+    const apiBase = getApiBaseUrl();
     const res = await refineSentenceWithBackend(tokens, editedSentence, apiBase);
     setEditedSentence(res.refinedSentence);
     if (res.note) setSpeechStatus(res.note);

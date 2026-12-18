@@ -27,6 +27,7 @@ export interface ConversationSession {
 export interface EmergencyPhrase {
   id: string;
   gloss: string;
+  emoji?: string;
   category: 'medical' | 'communication' | 'safety';
   text: Record<SupportedLanguage, string>;
   isCustom?: boolean;

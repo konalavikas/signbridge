@@ -69,11 +69,25 @@ export interface AppTranslations {
     sec9Desc: string;
     submitFeedback: string;
     submitting: string;
+    emergencyTag: string;
+    emergencyTitle: string;
+    emergencyDesc: string;
+    emergencyBtn: string;
   };
   translator: {
     title: string;
     subtitle: string;
     wordsBtn: string;
+    alphabetsBtn: string;
+    numbersBtn: string;
+    demoControls: string;
+    islBannerTitle: string;
+    islBannerDesc: string;
+    calibrateCustomBtn: string;
+    browseFoldersBtn: string;
+    quickSignsLabel: string;
+    driveVideosForSentenceLabel: string;
+    signPlaceholder: string;
     testVoice: string;
     autoSentence: string;
     speakEachWord: string;
@@ -81,6 +95,42 @@ export interface AppTranslations {
     refineSpeakBtn: string;
     mascotTitle: string;
     mascotNote: string;
+  };
+  camera: {
+    standby: string;
+    liveProcessing: string;
+    hands: string;
+    switchCam: string;
+    readyTitle: string;
+    readyDesc: string;
+    startCamera: string;
+    initializingModels: string;
+    lowLightingPrefix: string;
+    lowLightingSuffix: string;
+    positionHands: string;
+    lightingQuality: string;
+    stopCamera: string;
+  };
+  recognitionPanel: {
+    title: string;
+    currentSign: string;
+    modelLabel: string;
+    landmarksOnly: string;
+    startPrompt: string;
+    topPredictions: string;
+    repeatSign: string;
+    noPredictions: string;
+    detectedHands: string;
+    inferenceLatency: string;
+    processingFps: string;
+    faceExpression: string;
+    modelStatus: string;
+    ready: string;
+    manualFallbackTitle: string;
+    addBtn: string;
+    reportFixBtn: string;
+    statuses: Record<'idle' | 'waiting_for_hands' | 'detecting' | 'processing' | 'recognized' | 'low_confidence' | 'unknown_sign' | 'repeat_required' | 'camera_error', string>;
+    expressions: Record<'neutral' | 'question' | 'affirmative' | 'concern', string>;
   };
   builder: {
     title: string;
@@ -233,12 +283,28 @@ const EN: AppTranslations = {
       'Report sign variations, corrections, or accessibility suggestions to help improve SignBridge AI.',
     submitFeedback: 'Submit Feedback',
     submitting: 'Submitting...',
+    emergencyTag: 'Urgent Offline Assistance',
+    emergencyTitle: 'Emergency Communication Block',
+    emergencyDesc:
+      'Tap any urgent card below to speak immediately or open the full-screen Emergency Board (works offline without camera).',
+    emergencyBtn: 'Open Emergency Board',
   },
   translator: {
     title: 'Live AI Sign Language Translator',
     subtitle:
       'Indian Sign Language (ISL) — Sign words, numbers (0–10), or ISLRTC A–Z letters via real-time MediaPipe tracking & DTW calibration.',
     wordsBtn: 'Words & Sentences',
+    alphabetsBtn: 'ISL A–Z Fingerspelling',
+    numbersBtn: 'Numbers (0–10)',
+    demoControls: 'Demo Controls',
+    islBannerTitle: 'Indian Sign Language (ISL) • Drive Video Library & Custom Calibration',
+    islBannerDesc:
+      'Tap a common ISL gloss to add/speak it, record your own regional ISL sign in Calibration, or inspect verified A–Z ISL Drive videos.',
+    calibrateCustomBtn: 'Calibrate Custom ISL Signs',
+    browseFoldersBtn: 'Browse 27 ISL Drive Folders',
+    quickSignsLabel: 'Quick ISL Signs:',
+    driveVideosForSentenceLabel: 'ISL Drive Videos for Signed Sentence:',
+    signPlaceholder: 'Sign multiple words to form a sentence...',
     testVoice: 'Test Voice',
     autoSentence: 'Auto-Sentence on Pause',
     speakEachWord: 'Speak Each Word',
@@ -246,6 +312,57 @@ const EN: AppTranslations = {
     refineSpeakBtn: 'Refine & Speak Sentence',
     mascotTitle: 'AI Assistant Mascot',
     mascotNote: 'Visual companion • MediaPipe tracks signs',
+  },
+  camera: {
+    standby: 'Camera Standby',
+    liveProcessing: 'Camera Live • Local Landmark Processing',
+    hands: 'Hands',
+    switchCam: 'Switch',
+    readyTitle: 'Camera Ready for ISL Recognition',
+    readyDesc: 'Video stays on your device. Only normalized hand landmarks are processed in the browser.',
+    startCamera: 'Start Camera',
+    initializingModels: 'Initializing Vision Models...',
+    lowLightingPrefix: 'Low lighting detected',
+    lowLightingSuffix: 'Move to a brighter area for reliable tracking.',
+    positionHands: 'Position your hands within chest-to-shoulder frame',
+    lightingQuality: 'Lighting quality',
+    stopCamera: 'Stop Camera',
+  },
+  recognitionPanel: {
+    title: 'AI Recognition Panel',
+    currentSign: 'Current Sign',
+    modelLabel: 'Model',
+    landmarksOnly: 'Landmarks only',
+    startPrompt: 'Start the camera to begin sign recognition.',
+    topPredictions: 'Top Predictions (Click to accept manually)',
+    repeatSign: 'Repeat sign',
+    noPredictions: 'No predictions yet.',
+    detectedHands: 'Detected Hands',
+    inferenceLatency: 'Inference Latency',
+    processingFps: 'Processing FPS',
+    faceExpression: 'Face Expression',
+    modelStatus: 'Model Status',
+    ready: 'Ready',
+    manualFallbackTitle: 'Manual Sign Correction / Fallback Input',
+    addBtn: 'Add',
+    reportFixBtn: 'Report Fix',
+    statuses: {
+      idle: 'Idle',
+      waiting_for_hands: 'Waiting for hands',
+      detecting: 'Detecting',
+      processing: 'Processing',
+      recognized: 'Recognized',
+      low_confidence: 'Low confidence',
+      unknown_sign: 'Unknown sign',
+      repeat_required: 'Repeat required',
+      camera_error: 'Camera error',
+    },
+    expressions: {
+      neutral: 'Neutral',
+      question: 'Question',
+      affirmative: 'Affirmative',
+      concern: 'Concern',
+    },
   },
   builder: {
     title: 'Intelligent AI Sentence Builder',
@@ -399,12 +516,28 @@ const TE: AppTranslations = {
     sec9Desc: 'SignBridge AI ని మెరుగుపరచడానికి సంజ్ఞల మార్పులు లేదా సూచనలను పంపండి.',
     submitFeedback: 'ఫీడ్‌బ్యాక్ పంపండి',
     submitting: 'పంపుతోంది...',
+    emergencyTag: 'తక్షణ ఆఫ్‌లైన్ సహాయం',
+    emergencyTitle: 'అత్యవసర సంభాషణ బ్లాక్',
+    emergencyDesc:
+      'వెంటనే మాట్లాడటానికి కింది కార్డ్‌ను నొక్కండి లేదా పూర్తి స్క్రీన్ అత్యవసర బోర్డును తెరవండి (కెమెరా లేకుండా ఆఫ్‌లైన్‌లో పనిచేస్తుంది).',
+    emergencyBtn: 'అత్యవసర బోర్డ్ తెరవండి',
   },
   translator: {
     title: 'లైవ్ AI సంకేత భాష అనువాదకుడు',
     subtitle:
       'భారతీయ సంకేత భాష (ISL) — కాలిబ్రేట్ చేసిన ISL సంజ్ఞలు, MediaPipe ట్రాకింగ్ & ISLRTC A–Z Drive వీడియో శోధన.',
     wordsBtn: 'పదాలు & వాక్యాలు',
+    alphabetsBtn: 'ISL A–Z అక్షరాలు',
+    numbersBtn: 'అంకెలు (0–10)',
+    demoControls: 'డెమో నియంత్రణలు',
+    islBannerTitle: 'భారతీయ సంకేత భాష (ISL) • Drive వీడియో లైబ్రరీ & కస్టమ్ కాలిబ్రేషన్',
+    islBannerDesc:
+      'సాధారణ ISL సంజ్ఞను చేర్చడానికి/వినిపించడానికి నొక్కండి, మీ ప్రాంతీయ సంజ్ఞను కాలిబ్రేట్ చేయండి లేదా A–Z ISL Drive వీడియోలను చూడండి.',
+    calibrateCustomBtn: 'కస్టమ్ ISL సంజ్ఞలు కాలిబ్రేట్ చేయండి',
+    browseFoldersBtn: '27 ISL Drive ఫోల్డర్లు చూడండి',
+    quickSignsLabel: 'త్వరిత ISL సంజ్ఞలు:',
+    driveVideosForSentenceLabel: 'సంజ్ఞా వాక్యం కోసం ISL Drive వీడియోలు:',
+    signPlaceholder: 'వాక్యం రూపొందించడానికి అనేక పదాలు సంజ్ఞ చేయండి...',
     testVoice: 'వాయిస్ పరీక్షించండి',
     autoSentence: 'విరామంలో స్వయంచాలక వాక్యం',
     speakEachWord: 'ప్రతి పదాన్ని చదవండి',
@@ -412,6 +545,57 @@ const TE: AppTranslations = {
     refineSpeakBtn: 'వ్యాకరణం మెరుగుపరిచి చదవండి',
     mascotTitle: 'AI సహాయక మస్కట్',
     mascotNote: 'దృశ్య సహాయకుడు • MediaPipe సంజ్ఞలను ట్రాక్ చేస్తుంది',
+  },
+  camera: {
+    standby: 'కెమెరా స్టాండ్‌బై',
+    liveProcessing: 'కెమెరా లైవ్ • స్థానిక ల్యాండ్‌మార్క్ ప్రాసెసింగ్',
+    hands: 'చేతులు',
+    switchCam: 'మార్చండి',
+    readyTitle: 'ISL గుర్తింపు కోసం కెమెరా సిద్ధంగా ఉంది',
+    readyDesc: 'వీడియో మీ పరికరంలోనే ఉంటుంది. బ్రౌజర్‌లో కేవలం చేతి ల్యాండ్‌మార్క్‌లు మాత్రమే ప్రాసెస్ అవుతాయి.',
+    startCamera: 'కెమెరా ప్రారంభించండి',
+    initializingModels: 'విజన్ మోడళ్లు లోడ్ అవుతున్నాయి...',
+    lowLightingPrefix: 'తక్కువ వెలుతురు గుర్తించబడింది',
+    lowLightingSuffix: 'సరైన ట్రాకింగ్ కోసం ప్రకాశవంతమైన ప్రదేశానికి వెళ్ళండి.',
+    positionHands: 'మీ చేతులను ఛాతీ నుండి భుజాల స్థాయి మధ్య ఉంచండి',
+    lightingQuality: 'వెలుతురు నాణ్యత',
+    stopCamera: 'కెమెరా ఆపండి',
+  },
+  recognitionPanel: {
+    title: 'AI గుర్తింపు ప్యానెల్',
+    currentSign: 'ప్రస్తుత సంజ్ఞ',
+    modelLabel: 'మోడల్',
+    landmarksOnly: 'ల్యాండ్‌మార్క్‌లు మాత్రమే',
+    startPrompt: 'సంజ్ఞ గుర్తింపు ప్రారంభించడానికి కెమెరాను ఆన్ చేయండి.',
+    topPredictions: 'అగ్ర అంచనాలు (మాన్యువల్‌గా ఎంచుకోవడానికి క్లిక్ చేయండి)',
+    repeatSign: 'మళ్ళీ సంజ్ఞ చేయండి',
+    noPredictions: 'ఇంకా అంచనాలు లేవు.',
+    detectedHands: 'గుర్తించిన చేతులు',
+    inferenceLatency: 'ఇన్ఫరెన్స్ ఆలస్యం',
+    processingFps: 'ప్రాసెసింగ్ FPS',
+    faceExpression: 'ముఖ కవళిక',
+    modelStatus: 'మోడల్ స్థితి',
+    ready: 'సిద్ధం',
+    manualFallbackTitle: 'మాన్యువల్ సంజ్ఞ సవరణ / ఫాల్‌బ్యాక్ ఇన్‌పుట్',
+    addBtn: 'జోడించు',
+    reportFixBtn: 'సవరణ పంపండి',
+    statuses: {
+      idle: 'నిష్క్రియం',
+      waiting_for_hands: 'చేతుల కోసం వేచి ఉంది',
+      detecting: 'గుర్తిస్తోంది',
+      processing: 'ప్రాసెస్ చేస్తోంది',
+      recognized: 'గుర్తించబడింది',
+      low_confidence: 'తక్కువ నమ్మకం',
+      unknown_sign: 'తెలియని సంజ్ఞ',
+      repeat_required: 'మళ్ళీ చేయండి',
+      camera_error: 'కెమెరా లోపం',
+    },
+    expressions: {
+      neutral: 'సాధారణం',
+      question: 'ప్రశ్న',
+      affirmative: 'అంగీకారం',
+      concern: 'ఆందోళన',
+    },
   },
   builder: {
     title: 'తెలివైన AI వాక్య నిర్మాణి',
@@ -565,12 +749,28 @@ const HI: AppTranslations = {
     sec9Desc: 'SignBridge AI को बेहतर बनाने के लिए अपने सुझाव या सुधार भेजें।',
     submitFeedback: 'फ़ीडबैक भेजें',
     submitting: 'भेजा जा रहा है...',
+    emergencyTag: 'तत्काल ऑफ़लाइन सहायता',
+    emergencyTitle: 'आपातकालीन संचार ब्लॉक',
+    emergencyDesc:
+      'तुरंत बोलने के लिए किसी भी कार्ड पर टैप करें या फ़ुल-स्क्रीन आपातकालीन बोर्ड खोलें (कैमरे के बिना ऑफ़लाइन काम करता है)।',
+    emergencyBtn: 'आपातकालीन बोर्ड खोलें',
   },
   translator: {
     title: 'लाइव AI सांकेतिक भाषा अनुवादक',
     subtitle:
       'भारतीय सांकेतिक भाषा (ISL) — कैलिब्रेटेड ISL संकेत, रीयल-टाइम MediaPipe ट्रैकिंग और Drive वीडियो खोज।',
     wordsBtn: 'शब्द और वाक्य',
+    alphabetsBtn: 'ISL A–Z अक्षर',
+    numbersBtn: 'संख्याएं (0–10)',
+    demoControls: 'डेमो नियंत्रण',
+    islBannerTitle: 'भारतीय सांकेतिक भाषा (ISL) • Drive वीडियो लाइब्रेरी और कस्टम कैलिब्रेशन',
+    islBannerDesc:
+      'सामान्य ISL संकेत जोड़ने/बोलने के लिए टैप करें, कैलिब्रेशन में अपना क्षेत्रीय संकेत रिकॉर्ड करें, या A–Z ISL Drive वीडियो देखें।',
+    calibrateCustomBtn: 'कस्टम ISL संकेत कैलिब्रेट करें',
+    browseFoldersBtn: '27 ISL Drive फ़ोल्डर देखें',
+    quickSignsLabel: 'त्वरित ISL संकेत:',
+    driveVideosForSentenceLabel: 'संकेत वाक्य के लिए ISL Drive वीडियो:',
+    signPlaceholder: 'वाक्य बनाने के लिए कई शब्द संकेत करें...',
     testVoice: 'आवाज़ जांचें',
     autoSentence: 'विराम पर स्वतः वाक्य',
     speakEachWord: 'हर शब्द बोलें',
@@ -578,6 +778,57 @@ const HI: AppTranslations = {
     refineSpeakBtn: 'व्याकरण सुधारें और बोलें',
     mascotTitle: 'AI सहायक मैस्कॉट',
     mascotNote: 'दृश्य साथी • MediaPipe संकेत ट्रैक करता है',
+  },
+  camera: {
+    standby: 'कैमरा स्टैंडबाय',
+    liveProcessing: 'कैमरा लाइव • स्थानीय लैंडमार्क प्रोसेसिंग',
+    hands: 'हाथ',
+    switchCam: 'बदलें',
+    readyTitle: 'ISL पहचान के लिए कैमरा तैयार है',
+    readyDesc: 'वीडियो आपके डिवाइस पर ही रहता है। ब्राउज़र में केवल सामान्यीकृत हाथ के लैंडमार्क प्रोसेस होते हैं।',
+    startCamera: 'कैमरा शुरू करें',
+    initializingModels: 'विज़न मॉडल लोड हो रहे हैं...',
+    lowLightingPrefix: 'कम रोशनी पाई गई',
+    lowLightingSuffix: 'सटीक ट्रैकिंग के लिए अधिक रोशनी वाली जगह पर जाएं।',
+    positionHands: 'अपने हाथों को छाती से कंधे के फ्रेम के बीच रखें',
+    lightingQuality: 'रोशनी की गुणवत्ता',
+    stopCamera: 'कैमरा बंद करें',
+  },
+  recognitionPanel: {
+    title: 'AI पहचान पैनल',
+    currentSign: 'वर्तमान संकेत',
+    modelLabel: 'मॉडल',
+    landmarksOnly: 'केवल लैंडमार्क',
+    startPrompt: 'संकेत पहचान शुरू करने के लिए कैमरा चालू करें।',
+    topPredictions: 'शीर्ष अनुमान (मैन्युअल चुनने के लिए क्लिक करें)',
+    repeatSign: 'संकेत दोहराएं',
+    noPredictions: 'अभी कोई अनुमान नहीं।',
+    detectedHands: 'पहचाने गए हाथ',
+    inferenceLatency: 'इंफ़रेंस विलंब',
+    processingFps: 'प्रोसेसिंग FPS',
+    faceExpression: 'चेहरे का भाव',
+    modelStatus: 'मॉडल स्थिति',
+    ready: 'तैयार',
+    manualFallbackTitle: 'मैन्युअल संकेत सुधार / फ़ॉलबैक इनपुट',
+    addBtn: 'जोड़ें',
+    reportFixBtn: 'सुधार भेजें',
+    statuses: {
+      idle: 'निष्क्रिय',
+      waiting_for_hands: 'हाथों की प्रतीक्षा',
+      detecting: 'पहचान जारी',
+      processing: 'प्रोसेस हो रहा है',
+      recognized: 'पहचाना गया',
+      low_confidence: 'कम विश्वास',
+      unknown_sign: 'अज्ञात संकेत',
+      repeat_required: 'दोहराना आवश्यक',
+      camera_error: 'कैमरा त्रुटि',
+    },
+    expressions: {
+      neutral: 'सामान्य',
+      question: 'प्रश्न',
+      affirmative: 'सहमति',
+      concern: 'चिंता',
+    },
   },
   builder: {
     title: 'बुद्धिमान AI वाक्य निर्माता',

@@ -133,9 +133,27 @@ export const useSettingsStore = create<SettingsState>()(
       updateAccessibility: (patch) =>
         set((s) => ({ accessibility: { ...s.accessibility, ...patch } })),
       updateSpeech: (patch) =>
-        set((s) => ({ speech: { ...s.speech, ...patch } })),
+        set((s) => ({
+          speech: {
+            ...s.speech,
+            ...patch,
+            selectedVoiceURI:
+              patch.language && patch.language !== s.speech.language
+                ? null
+                : patch.selectedVoiceURI !== undefined
+                  ? patch.selectedVoiceURI
+                  : s.speech.selectedVoiceURI,
+          },
+        })),
       setLanguage: (language) =>
-        set((s) => ({ speech: { ...s.speech, language } })),
+        set((s) => ({
+          speech: {
+            ...s.speech,
+            language,
+            selectedVoiceURI:
+              language !== s.speech.language ? null : s.speech.selectedVoiceURI,
+          },
+        })),
       updateRecognition: (patch) =>
         set((s) => ({ recognition: { ...s.recognition, ...patch } })),
       updatePrivacy: (patch) =>

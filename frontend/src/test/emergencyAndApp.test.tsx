@@ -3,13 +3,14 @@ import { getMascotStateTargets, MASCOT_STATES } from '../components/avatar/masco
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { EmergencyPage } from '../pages/EmergencyPage';
+import { LandingPage } from '../pages/LandingPage';
 import { AboutPage } from '../pages/AboutPage';
 import { DictionaryPage } from '../pages/DictionaryPage';
 import { getPoseTargets, hasPose } from '../components/avatar/poses';
 import { AiTutorPage } from '../pages/AiTutorPage';
 import { LiveTranslatorPage } from '../pages/LiveTranslatorPage';
 import { TwoWayConversationPage } from '../pages/TwoWayConversationPage';
-import { getIslDriveFoldersForText } from '../data/islDriveLibrary';
+import { getIslDriveFoldersForText, ISL_SENTENCE_MODULES } from '../data/islDriveLibrary';
 import { AppLayout } from '../components/layout/AppLayout';
 import { SignDemonstrationPlayer } from '../components/sign/SignDemonstrationPlayer';
 import { HeroCalibration } from '../components/animations/HeroCalibration';
@@ -19,6 +20,8 @@ import {
   predictIslAlphabetFromFrame,
   predictNumberFromFrame,
 } from '../services/ai/alphabetClassifier';
+import { speechService } from '../services/speechService';
+import { useSettingsStore } from '../stores/useSettingsStore';
 import { ISL_DICTIONARY } from '../data/islDictionary';
 
 function makeBaseHand(cx = 0.5, cy = 0.6) {
@@ -53,8 +56,18 @@ describe('EmergencyPage, ISL Recognition & Confidence Gating', () => {
     expect(screen.getByText('Please contact my family.')).toBeInTheDocument();
     expect(screen.getByText('I cannot hear you.')).toBeInTheDocument();
     expect(screen.getByText('Please write your message.')).toBeInTheDocument();
-    expect(screen.getByText('Please contact an interpreter.')).toBeInTheDocument();
+    expect(screen.getByText('I need medicine.')).toBeInTheDocument();
+    expect(screen.queryByText('Please contact an interpreter.')).not.toBeInTheDocument();
     expect(screen.getByText('I am lost.')).toBeInTheDocument();
+    expect(screen.getAllByText('🆘').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('🩺')).toBeInTheDocument();
+    expect(screen.getByText('💧')).toBeInTheDocument();
+    expect(screen.getByText('🤕')).toBeInTheDocument();
+    expect(screen.getByText('👨‍👩‍👧‍👦')).toBeInTheDocument();
+    expect(screen.getByText('🧏')).toBeInTheDocument();
+    expect(screen.getByText('✍️')).toBeInTheDocument();
+    expect(screen.getByText('💊')).toBeInTheDocument();
+    expect(screen.getByText('🧭')).toBeInTheDocument();
   });
 
   it('returns waiting_for_hands when no hands are detected', async () => {
@@ -484,6 +497,31 @@ describe('HeroCalibration and SectionTransition animations', () => {
     expect(screen.getByText('Live Translator')).toBeInTheDocument();
   });
 
+  it('translates Camera Standby and AI Recognition Panel across TE and HI', () => {
+    render(
+      <MemoryRouter initialEntries={['/translate']}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/translate" element={<LiveTranslatorPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const langSelect = screen.getByLabelText('Select spoken and written output language');
+    fireEvent.change(langSelect, { target: { value: 'te' } });
+    expect(screen.getByText('కెమెరా స్టాండ్‌బై')).toBeInTheDocument();
+    expect(screen.getByText('AI గుర్తింపు ప్యానెల్')).toBeInTheDocument();
+
+    fireEvent.change(langSelect, { target: { value: 'hi' } });
+    expect(screen.getByText('कैमरा स्टैंडबाय')).toBeInTheDocument();
+    expect(screen.getByText('AI पहचान पैनल')).toBeInTheDocument();
+
+    fireEvent.change(langSelect, { target: { value: 'en' } });
+    expect(screen.getByText('Camera Standby')).toBeInTheDocument();
+    expect(screen.getByText('AI Recognition Panel')).toBeInTheDocument();
+  });
+
   it('recognizes two-handed and one-handed ISLRTC A-Z alphabets in ISL mode', async () => {
     const predictIsl2 = (
       leftHand: ReturnType<typeof makeBaseHand>,
@@ -578,5 +616,166 @@ describe('HeroCalibration and SectionTransition animations', () => {
       );
     }
     expect(res?.topPredictions[0].gloss).toBe('T');
+  });
+
+  it('plays Telugu cloud/backend audio when native te-IN voice is missing and clears English voiceURI on language switch', () => {
+    const store = useSettingsStore.getState();
+    store.updateSpeech({ language: 'en', selectedVoiceURI: 'Microsoft David Desktop - English (United States)' });
+    store.setLanguage('te');
+    expect(useSettingsStore.getState().speech.language).toBe('te');
+    expect(useSettingsStore.getState().speech.selectedVoiceURI).toBeNull();
+
+    const playedUrls: string[] = [];
+    const OriginalAudio = globalThis.Audio;
+    class MockAudio {
+      src = '';
+      volume = 1;
+      playbackRate = 1;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      setAttribute() {}
+      play() {
+        playedUrls.push(this.src);
+        return Promise.resolve();
+      }
+      pause() {}
+    }
+    globalThis.Audio = MockAudio as unknown as typeof Audio;
+    try {
+      const res = speechService.speak('నమస్కారం', 'te', {
+        fallbackEnglishText: 'Hello',
+      });
+      expect(res.ok).toBe(true);
+      expect(res.usedCloudAudio).toBe(true);
+      expect(res.usedFallbackEnglish).toBeUndefined();
+      expect(playedUrls[0]).toContain('/api/tts?lang=te');
+    } finally {
+      speechService.stopSpeaking();
+      globalThis.Audio = OriginalAudio;
+    }
+  });
+
+  it('includes all 50 Common Words and 50 Common Sentences from the 100 ISL Signs guide and classifies postures', () => {
+    const guideWords = [
+      'HELLO', 'THANK_YOU', 'PLEASE', 'SORRY', 'WELCOME', 'YES', 'NO', 'GOOD', 'BAD', 'HELP',
+      'I', 'YOU', 'WE', 'THEY', 'ME', 'FRIEND', 'MOTHER', 'FATHER', 'BROTHER', 'SISTER',
+      'FAMILY', 'TEACHER', 'STUDENT', 'SCHOOL', 'COLLEGE', 'HOME', 'OFFICE', 'WATER', 'FOOD', 'RICE',
+      'MILK', 'TEA', 'COFFEE', 'HUNGRY', 'THIRSTY', 'HAPPY', 'SAD', 'ANGRY', 'TIRED', 'LOVE',
+      'WANT', 'NEED', 'GO', 'COME', 'EAT', 'DRINK', 'SLEEP', 'STOP', 'WAIT', 'UNDERSTAND',
+    ];
+    for (const gloss of guideWords) {
+      expect(ISL_DICTIONARY.some((entry) => entry.gloss === gloss)).toBe(true);
+    }
+    expect(ISL_SENTENCE_MODULES.length).toBeGreaterThanOrEqual(50);
+
+    const classifier = new GeometricLandmarkClassifier();
+
+    // Two-handed FAMILY peak posture: fingertips touching near peak, wrists spread apart
+    const peakL = makeBaseHand(0.36, 0.56);
+    [6, 10, 14, 18].forEach((p, i) => { peakL[p] = { x: 0.42 + i * 0.01, y: 0.4, z: 0 }; });
+    [8, 12, 16, 20].forEach((t, i) => { peakL[t] = { x: 0.49 + i * 0.005, y: 0.28, z: 0 }; });
+    const peakR = makeBaseHand(0.64, 0.56);
+    [6, 10, 14, 18].forEach((p, i) => { peakR[p] = { x: 0.58 - i * 0.01, y: 0.4, z: 0 }; });
+    [8, 12, 16, 20].forEach((t, i) => { peakR[t] = { x: 0.51 - i * 0.005, y: 0.28, z: 0 }; });
+    expect(
+      classifier.predictFromFrame({
+        timestamp: 10,
+        leftHand: peakL,
+        rightHand: peakR,
+        handedness: ['Left', 'Right'],
+        lightingScore: 80,
+      })[0].gloss
+    ).toBe('FAMILY');
+
+    // Upright V posture -> WE
+    const handWe = makeBaseHand(0.5, 0.65);
+    handWe[6] = { x: 0.47, y: 0.55, z: 0 };
+    handWe[8] = { x: 0.44, y: 0.46, z: 0 };
+    handWe[10] = { x: 0.51, y: 0.55, z: 0 };
+    handWe[12] = { x: 0.54, y: 0.46, z: 0 };
+    expect(
+      classifier.predictFromFrame({
+        timestamp: 20,
+        rightHand: handWe,
+        handedness: ['Right'],
+        lightingScore: 80,
+      })[0].gloss
+    ).toBe('WE');
+  });
+
+  it('highlights the Emergency Communication Block with emojis and link on LandingPage', () => {
+    useSettingsStore.getState().setLanguage('en');
+    const origIO = globalThis.IntersectionObserver;
+    class MockIntersectionObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    globalThis.IntersectionObserver =
+      MockIntersectionObserver as unknown as typeof IntersectionObserver;
+    try {
+      render(
+        <MemoryRouter>
+          <LandingPage />
+        </MemoryRouter>
+      );
+
+      expect(screen.getByText('Emergency Communication Block')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Open Emergency Board/i })).toHaveAttribute(
+        'href',
+        '/emergency'
+      );
+      expect(screen.getByText('💊')).toBeInTheDocument();
+      expect(screen.getByText('🆘')).toBeInTheDocument();
+    } finally {
+      globalThis.IntersectionObserver = origIO;
+    }
+  });
+
+  it('performs every emergency sign and Perform All sequence on the 3D Emergency Sign Avatar', () => {
+    useSettingsStore.getState().setLanguage('en');
+
+    const expectedEmergencyPoses: Array<[string, string, string]> = [
+      ['HELP', 'I need help.', 'help_lift'],
+      ['DOCTOR', 'I need a doctor.', 'doctor_pulse'],
+      ['WATER', 'I need water.', 'water_chin'],
+      ['PAIN', 'I am in pain.', 'pain_twist'],
+      ['FAMILY', 'Please contact my family.', 'family_circle'],
+      ['DEAF', 'I cannot hear you.', 'deaf_ear'],
+      ['WRITE', 'Please write your message.', 'write_palm'],
+      ['MEDICINE', 'I need medicine.', 'medicine_palm'],
+      ['LOST', 'I am lost.', 'lost_search'],
+    ];
+
+    for (const [, , poseKey] of expectedEmergencyPoses) {
+      expect(hasPose(poseKey)).toBe(true);
+      expect(getPoseTargets(poseKey, 0.5)).toBeDefined();
+    }
+
+    render(
+      <MemoryRouter>
+        <EmergencyPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('3D Emergency Sign Avatar')).toBeInTheDocument();
+    expect(screen.getByText('Pose: help_lift')).toBeInTheDocument();
+
+    for (const [gloss, phraseText, poseKey] of expectedEmergencyPoses) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(phraseText, 'i') }));
+      expect(screen.getByText(`Emergency Sign: ${gloss} (1 / 1)`)).toBeInTheDocument();
+      expect(screen.getByText(`Pose: ${poseKey}`)).toBeInTheDocument();
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: /Perform All \(9\)/i }));
+    expect(screen.getByText('All Emergency Signs (1 / 9)')).toBeInTheDocument();
+    expect(screen.getByText('Pose: help_lift')).toBeInTheDocument();
+
+    for (let idx = 1; idx < expectedEmergencyPoses.length; idx++) {
+      fireEvent.click(screen.getByRole('button', { name: 'Next sign' }));
+      const [, , poseKey] = expectedEmergencyPoses[idx];
+      expect(screen.getByText(`All Emergency Signs (${idx + 1} / 9)`)).toBeInTheDocument();
+      expect(screen.getByText(`Pose: ${poseKey}`)).toBeInTheDocument();
+    }
   });
 });

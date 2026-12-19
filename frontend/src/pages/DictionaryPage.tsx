@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   BookOpen,
   Check,
@@ -27,7 +27,13 @@ import { useT } from '../i18n/translations';
 export const DictionaryPage: React.FC = () => {
   const { t, lang } = useT();
   const { speech } = useSettingsStore();
-  const [activeLibrary, setActiveLibrary] = useState<'drive' | 'signs'>('drive');
+  const [searchParams] = useSearchParams();
+  const requestedSign = searchParams.get('sign');
+  const requestedTab = searchParams.get('tab');
+
+  const [activeLibrary, setActiveLibrary] = useState<'drive' | 'signs'>(() =>
+    requestedSign || requestedTab === 'signs' ? 'signs' : 'drive'
+  );
 
   // ISL Google Drive A-Z Library state
   const [islQuery, setIslQuery] = useState('');
@@ -40,7 +46,38 @@ export const DictionaryPage: React.FC = () => {
   const [category, setCategory] = useState<'all' | SignCategory>('all');
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
-  const [selected, setSelected] = useState<SignDictionaryEntry>(ISL_DICTIONARY[0]);
+  const [selected, setSelected] = useState<SignDictionaryEntry>(() => {
+    if (requestedSign) {
+      const match = ISL_DICTIONARY.find(
+        (s) => s.id === requestedSign || s.gloss.toLowerCase() === requestedSign.toLowerCase()
+      );
+      if (match) return match;
+    }
+    return ISL_DICTIONARY[0];
+  });
+
+  useEffect(() => {
+    if (!requestedSign && requestedTab !== 'signs') return;
+    setActiveLibrary('signs');
+    if (requestedSign) {
+      const match = ISL_DICTIONARY.find(
+        (s) => s.id === requestedSign || s.gloss.toLowerCase() === requestedSign.toLowerCase()
+      );
+      if (match) {
+        setCategory('all');
+        setQuery('');
+        setSelected(match);
+      }
+    }
+  }, [requestedSign, requestedTab]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: ISL_DICTIONARY.length };
+    for (const item of ISL_DICTIONARY) {
+      counts[item.category] = (counts[item.category] || 0) + 1;
+    }
+    return counts;
+  }, []);
 
   useEffect(() => {
     indexedDbService
@@ -178,6 +215,14 @@ export const DictionaryPage: React.FC = () => {
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveLibrary('signs')}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/15 hover:bg-[var(--accent-primary)]/25 text-[var(--accent-primary)] text-xs font-semibold transition-colors"
+              >
+                <BookOpen className="w-4 h-4" />
+                Explore All {ISL_DICTIONARY.length} 3D Signs
+              </button>
               <a
                 href={masterFolder.link}
                 target="_blank"
@@ -387,7 +432,7 @@ export const DictionaryPage: React.FC = () => {
             >
               {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
                 <option key={k} value={k}>
-                  {label}
+                  {label} ({categoryCounts[k] || 0})
                 </option>
               ))}
             </select>
@@ -458,7 +503,7 @@ export const DictionaryPage: React.FC = () => {
                     <span>Metadata &amp; Grammar</span>
                   </div>
                   <Link
-                    to="/tutor"
+                    to={`/tutor?sign=${encodeURIComponent(selected.id)}`}
                     className="btn-gold-primary px-3 py-1.5 rounded-lg font-semibold"
                   >
                     Practice in Sign Academy

@@ -1210,4 +1210,44 @@ describe('HeroCalibration and SectionTransition animations', () => {
       classifier.predictFromFrame(tiredHistory[tiredHistory.length - 1], tiredHistory)[0].gloss
     ).toBe('TIRED');
   });
+
+  it('includes every ISL dictionary sign across both Sign Academy and Dictionary with valid 3D poses and deep links', () => {
+    const dictGlosses = new Set(ISL_DICTIONARY.map((s) => s.gloss));
+    for (const gloss of ESSENTIAL_ISL_GLOSSES) {
+      expect(dictGlosses.has(gloss)).toBe(true);
+    }
+    for (let n = 0; n <= 10; n++) {
+      expect(dictGlosses.has(String(n))).toBe(true);
+    }
+    for (const entry of ISL_DICTIONARY) {
+      expect(entry.avatarPoseKey).toBeTruthy();
+      expect(hasPose(entry.avatarPoseKey!)).toBe(true);
+    }
+
+    const { unmount: unmountTutor } = render(
+      <MemoryRouter initialEntries={['/tutor?sign=isl-brother']}>
+        <AiTutorPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText(`All ISL Signs (${ISL_DICTIONARY.length})`)).toBeInTheDocument();
+    expect(screen.getByText(/Numbers 0–10 \(11\)/i)).toBeInTheDocument();
+    expect(screen.getByText('Pose: brother_touch')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /View in Dictionary/i })).toHaveAttribute(
+      'href',
+      '/dictionary?sign=isl-brother'
+    );
+    unmountTutor();
+
+    render(
+      <MemoryRouter initialEntries={['/dictionary?sign=isl-how-many']}>
+        <DictionaryPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText(`ISL 3D Sign Dictionary (${ISL_DICTIONARY.length})`)).toBeInTheDocument();
+    expect(screen.getByText('Pose: how_many_flick')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Practice in Sign Academy/i })).toHaveAttribute(
+      'href',
+      '/tutor?sign=isl-how-many'
+    );
+  });
 });

@@ -371,6 +371,54 @@ export const ISL_SENTENCE_MODULES: IslSentenceModule[] = [
     },
     regionalNote: 'WH-signs (WHAT, WHERE, WHO) naturally close ISL information questions.',
   },
+  {
+    id: 'isl-sent-family-school',
+    title: 'ISL Time-First SOV: "Yesterday brother and sister read at school"',
+    tokens: ['YESTERDAY', 'BROTHER', 'SISTER', 'SCHOOL', 'READ'],
+    grammarRule: 'ISL Time-Topic-Verb: Time sign (YESTERDAY) opens the clause before subject & verb',
+    translations: {
+      en: 'Yesterday my brother and sister read at school.',
+      te: 'నిన్న మా అన్నయ్య మరియు సోదరి పాఠశాలలో చదివారు.',
+      hi: 'कल मेरे भाई और बहन ने स्कूल में पढ़ा।',
+    },
+    regionalNote: 'In ISL, time markers (TODAY, TOMORROW, YESTERDAY) consistently come at the beginning.',
+  },
+  {
+    id: 'isl-sent-tea-how-many',
+    title: 'ISL Quantity WH-Final: "How many cups of tea do you want?"',
+    tokens: ['YOU', 'TEA', 'WANT', 'HOW_MANY'],
+    grammarRule: 'ISL Topic + WH-Quantity Final: YOU + TEA + WANT + HOW_MANY',
+    translations: {
+      en: 'How many cups of tea do you want?',
+      te: 'మీకు ఎన్ని కప్పుల టీ కావాలి?',
+      hi: 'आपको कितने कप चाय चाहिए?',
+    },
+    regionalNote: 'Raise eyebrows for yes/no offers and furrow brows at the end on HOW_MANY.',
+  },
+  {
+    id: 'isl-sent-why-tired',
+    title: 'ISL Non-Manual Emotion: "Why are you tired?"',
+    tokens: ['YOU', 'TIRED', 'WHY'],
+    grammarRule: 'ISL Subject + State + WH-Final with slumped posture & question brow',
+    translations: {
+      en: 'Why are you tired?',
+      te: 'మీరు ఎందుకు అలసిపోయారు?',
+      hi: 'आप क्यों थके हुए हैं?',
+    },
+    regionalNote: 'Body posture (slumped shoulders) and facial expression reinforce states like TIRED and ANGRY.',
+  },
+  {
+    id: 'isl-sent-train-night',
+    title: 'ISL Future Time: "Tomorrow the train arrives late at night"',
+    tokens: ['TOMORROW', 'NIGHT', 'TRAIN', 'LATE'],
+    grammarRule: 'ISL Time-Frame First: TOMORROW + NIGHT + TRAIN + LATE',
+    translations: {
+      en: 'Tomorrow night the train will be late.',
+      te: 'రేపు రాత్రి రైలు ఆలస్యంగా వస్తుంది.',
+      hi: 'कल रात ट्रेन देर से आएगी।',
+    },
+    regionalNote: 'Forward cheek arc for TOMORROW contrasts clearly with backward shoulder arc for YESTERDAY.',
+  },
 ];
 
 export const ISL_QUIZ_QUESTIONS: IslQuizQuestion[] = [
@@ -389,15 +437,15 @@ export const ISL_QUIZ_QUESTIONS: IslQuizQuestion[] = [
   },
   {
     id: 'isl-q2',
-    prompt: 'Where do WH-question words (WHAT, WHERE) typically appear in authentic ISL grammar?',
+    prompt: 'Where do WH-question words (WHAT, WHERE, WHY, HOW_MANY) typically appear in authentic ISL grammar?',
     options: [
       'At the start like English ("WHERE BATHROOM")',
-      'At the end of the clause ("BATHROOM WHERE") with non-manual brow markers',
+      'At the end of the clause ("BATHROOM WHERE" / "YOU TIRED WHY") with furrowed brows',
       'Inside the middle of a verb',
     ],
     answerIndex: 1,
     explanation:
-      'ISL places WH-question signs at the end (e.g., YOU NAME WHAT / BATHROOM WHERE) paired with facial non-manual markers.',
+      'ISL places WH-question signs at the end (e.g., YOU NAME WHAT / YOU TIRED WHY) paired with furrowed brow non-manual markers.',
     driveLetter: 'W',
   },
   {
@@ -405,25 +453,38 @@ export const ISL_QUIZ_QUESTIONS: IslQuizQuestion[] = [
     prompt: 'Which sentence structure does ISL follow instead of word-for-word English?',
     options: [
       'English SVO with articles ("is", "the", "a") signed word-by-word',
-      'Subject-Object-Verb / Topic-Comment without English auxiliary filler words',
+      'Time-first / Subject-Object-Verb / Topic-Comment without English auxiliary filler words',
       'Random ungrammatical word order',
     ],
     answerIndex: 1,
     explanation:
-      'ISL follows SOV / Topic-Comment grammar (e.g., I WATER WANT) and omits English helper verbs like "is/am/are/the".',
+      'ISL places time markers first (e.g., TOMORROW), follows SOV / Topic-Comment order (e.g., I WATER WANT), and omits helper verbs.',
     driveLetter: 'I',
   },
   {
     id: 'isl-q4',
-    prompt: 'Why does SignBridge AI link 27 regional Google Drive A–Z folders for ISL vocabulary?',
+    prompt: 'How do facial expressions, head movement, and body posture contribute to ISL meaning?',
     options: [
-      'To pretend ASL signs are identical to ISL signs',
-      'Because ISL has rich vocabulary & regional variations across India best verified via authentic ISL video references',
-      'To replace human Deaf educators completely',
+      'They are only decorative and carry no grammar',
+      'Raised/furrowed brows mark questions, head shakes negate clauses, and posture conveys urgency or state (e.g. TIRED, ANGRY)',
+      'Only hand position matters in ISL',
     ],
     answerIndex: 1,
     explanation:
-      'Honest ISL support acknowledges regional variations (Delhi, Mumbai, Bengaluru, Hyderabad) using verified ISL video libraries.',
+      'Non-manual markers (facial expressions, head nods/shakes, and upper-body posture) encode question grammar, negation, and emotional intensity in ISL.',
     driveLetter: 'H',
+  },
+  {
+    id: 'isl-q5',
+    prompt: 'How are future (TOMORROW) and past (YESTERDAY) distinguished along the ISL timeline?',
+    options: [
+      'TOMORROW arcs forward away from the cheek, whereas YESTERDAY arcs backward over the shoulder',
+      'Both signs move straight downward toward the floor',
+      'Only fingerspelling is used for time words',
+    ],
+    answerIndex: 0,
+    explanation:
+      'In ISL spatial timeline grammar, future time moves forward in front of the signer (TOMORROW) while past time moves backward behind the shoulder (YESTERDAY).',
+    driveLetter: 'T',
   },
 ];

@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Award,
+  BookOpen,
   CheckCircle2,
   ExternalLink,
   FolderOpen,
@@ -12,13 +14,12 @@ import {
   Video,
   Volume2,
 } from 'lucide-react';
-import { ISL_DICTIONARY } from '../data/islDictionary';
+import { CATEGORY_LABELS, ISL_DICTIONARY } from '../data/islDictionary';
 import {
   extractDriveFolderId,
   getIslDriveFolderForLetter,
   getIslDriveFoldersForText,
   ISL_CURRICULUM_TOPICS,
-  ISL_DRIVE_FOLDERS,
   ISL_QUIZ_QUESTIONS,
   ISL_SENTENCE_MODULES,
 } from '../data/islDriveLibrary';
@@ -28,13 +29,106 @@ import { VoiceWaveform } from '../components/common/VoiceWaveform';
 import { computeDtwDistance, extractFrameFeatureVector } from '../services/ai/landmarkProcessor';
 import { indexedDbService } from '../services/indexedDbService';
 import { speechService } from '../services/speechService';
-import type { FrameLandmarks, SignDictionaryEntry } from '../types/sign';
+import type { FrameLandmarks, SignCategory, SignDictionaryEntry } from '../types/sign';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { useT } from '../i18n/translations';
+
+interface AcademyLessonItem {
+  id: string;
+  gloss: string;
+  displayGloss: string;
+  title: string;
+  category: SignCategory;
+  meanings: { en: string; te: string; hi: string };
+  driveLetter: string;
+  guidance: string;
+  regionalNote: string;
+  dictionaryEntry: SignDictionaryEntry;
+}
+
+const NUMBER_DRIVE_LETTERS: Record<string, string> = {
+  '0': 'Z',
+  '1': 'O',
+  '2': 'T',
+  '3': 'T',
+  '4': 'F',
+  '5': 'F',
+  '6': 'S',
+  '7': 'S',
+  '8': 'E',
+  '9': 'N',
+  '10': 'T',
+};
+
+const CURRICULUM_BY_GLOSS = new Map(
+  ISL_CURRICULUM_TOPICS.map((topic) => [topic.gloss, topic])
+);
+
+function buildAllAcademyLessons(): AcademyLessonItem[] {
+  return ISL_DICTIONARY.map((entry) => {
+    if (entry.category === 'alphabets') {
+      const letter = entry.gloss === 'LETTER_I' ? 'I' : entry.gloss;
+      return {
+        id: entry.id,
+        gloss: entry.gloss,
+        displayGloss: `LETTER ${letter}`,
+        title: `ISL Letter ${letter} (ISLRTC Manual / Video Folder)`,
+        category: 'alphabets',
+        meanings: {
+          en: `Letter ${letter} video folder`,
+          te: `అక్షరం ${letter} వీడియోలు`,
+          hi: `अक्षर ${letter} वीडियो`,
+        },
+        driveLetter: letter,
+        guidance: entry.motionInstructions,
+        regionalNote:
+          'Inspect Delhi/Mumbai/Bengaluru reference demonstrations inside the Drive folder.',
+        dictionaryEntry: {
+          ...entry,
+          gloss: `LETTER ${letter}`,
+          demonstrationSource: `Indian Sign Language (ISL) Drive Library — Folder ${letter}`,
+        },
+      };
+    }
+
+    const enrichment = CURRICULUM_BY_GLOSS.get(entry.gloss);
+    const fallbackLetter =
+      entry.category === 'numbers'
+        ? NUMBER_DRIVE_LETTERS[entry.gloss] || 'N'
+        : /^[A-Z]/.test(entry.gloss)
+          ? entry.gloss.charAt(0)
+          : 'H';
+    const driveLetter = enrichment?.driveLetter || fallbackLetter;
+    const readableGloss = entry.gloss.replace(/_/g, ' ');
+    const title =
+      enrichment?.title ||
+      (entry.meanings.en.toLowerCase() === readableGloss.toLowerCase()
+        ? entry.meanings.en
+        : `${readableGloss} — ${entry.meanings.en}`);
+
+    return {
+      id: entry.id,
+      gloss: entry.gloss,
+      displayGloss: entry.gloss,
+      title,
+      category: entry.category,
+      meanings: entry.meanings,
+      driveLetter,
+      guidance: entry.motionInstructions || enrichment?.guidance || '',
+      regionalNote:
+        enrichment?.regionalNote ||
+        entry.grammarNote ||
+        `${entry.regionalVariations?.join(' • ') || 'Standard ISL'} (Folder ${driveLetter} Drive reference)`,
+      dictionaryEntry: entry,
+    };
+  });
+}
 
 export const AiTutorPage: React.FC = () => {
   const { speech } = useSettingsStore();
   const { t, lang } = useT();
+  const [searchParams] = useSearchParams();
+  const requestedSign = searchParams.get('sign');
 
   const [academyTab, setAcademyTab] = useState<'lessons' | 'sentences' | 'quiz'>('lessons');
   const [selectedSentenceIdx, setSelectedSentenceIdx] = useState(0);
@@ -43,9 +137,17 @@ export const AiTutorPage: React.FC = () => {
   const [feedback, setFeedback] = useState<string>('Start camera to practice ISL hand positioning.');
 
   // ISL track state
-  const [islCategory, setIslCategory] = useState<'all' | 'alphabets' | 'greetings' | 'daily' | 'emergency'>('all');
+  const [islCategory, setIslCategory] = useState<'all' | SignCategory>('all');
   const [islQuery, setIslQuery] = useState('');
-  const [selectedIslId, setSelectedIslId] = useState<string>('isl-namaste');
+  const [selectedIslId, setSelectedIslId] = useState<string>(() => {
+    if (requestedSign) {
+      const match = ISL_DICTIONARY.find(
+        (s) => s.id === requestedSign || s.gloss.toLowerCase() === requestedSign.toLowerCase()
+      );
+      if (match) return match.id;
+    }
+    return 'isl-namaste';
+  });
   const [showDrivePreview, setShowDrivePreview] = useState(false);
 
   // Speaking accessibility state
@@ -59,6 +161,23 @@ export const AiTutorPage: React.FC = () => {
   const [quizFinished, setQuizFinished] = useState(false);
 
   const bufferRef = useRef<number[][]>([]);
+
+  const allIslLessons = useMemo(() => buildAllAcademyLessons(), []);
+
+  useEffect(() => {
+    if (!requestedSign) return;
+    const match = allIslLessons.find(
+      (item) =>
+        item.id === requestedSign ||
+        item.gloss.toLowerCase() === requestedSign.toLowerCase()
+    );
+    if (match) {
+      setAcademyTab('lessons');
+      setIslCategory('all');
+      setIslQuery('');
+      setSelectedIslId(match.id);
+    }
+  }, [allIslLessons, requestedSign]);
 
   const speakAccessible = useCallback(
     (text: string, fallbackEnglish?: string) => {
@@ -91,75 +210,37 @@ export const AiTutorPage: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  const islAlphabetItems = ISL_DRIVE_FOLDERS.filter((f) => !f.isMaster).map((folder) => ({
-    id: `isl-letter-${folder.folderName.toLowerCase()}`,
-    gloss: `ISL_${folder.folderName}`,
-    title: `ISL Letter ${folder.folderName} (ISLRTC Manual / Video Folder)`,
-    category: 'alphabets' as const,
-    meanings: {
-      en: `Letter ${folder.folderName} video folder`,
-      te: `అక్షరం ${folder.folderName} వీడియోలు`,
-      hi: `अक्षर ${folder.folderName} वीडियो`,
-    },
-    driveLetter: folder.folderName,
-    guidance: `Authentic ISLRTC alphabet ${folder.folderName}: review verified ISL demonstrations in Folder ${folder.folderName}.`,
-    regionalNote: 'Inspect Delhi/Mumbai/Bengaluru reference demonstrations inside the Drive folder.',
-  }));
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: allIslLessons.length };
+    for (const item of allIslLessons) {
+      counts[item.category] = (counts[item.category] || 0) + 1;
+    }
+    return counts;
+  }, [allIslLessons]);
 
-  const allIslLessons = [...ISL_CURRICULUM_TOPICS, ...islAlphabetItems];
-  const filteredIslLessons = allIslLessons.filter((item) => {
-    const matchesCat = islCategory === 'all' || item.category === islCategory;
+  const filteredIslLessons = useMemo(() => {
     const q = islQuery.trim().toLowerCase();
-    if (!q) return matchesCat;
-    return (
-      matchesCat &&
-      (item.title.toLowerCase().includes(q) ||
-        item.gloss.toLowerCase().includes(q) ||
-        item.driveLetter.toLowerCase() === q ||
-        item.meanings.en.toLowerCase().includes(q) ||
-        item.meanings.te.toLowerCase().includes(q) ||
-        item.meanings.hi.toLowerCase().includes(q))
-    );
-  });
+    return allIslLessons.filter((item) => {
+      const matchesCat = islCategory === 'all' || item.category === islCategory;
+      if (!q) return matchesCat;
+      return (
+        matchesCat &&
+        (item.title.toLowerCase().includes(q) ||
+          item.gloss.toLowerCase().includes(q) ||
+          item.driveLetter.toLowerCase() === q ||
+          item.meanings.en.toLowerCase().includes(q) ||
+          item.meanings.te.toLowerCase().includes(q) ||
+          item.meanings.hi.toLowerCase().includes(q))
+      );
+    });
+  }, [allIslLessons, islCategory, islQuery]);
+
   const currentIslLesson =
     filteredIslLessons.find((item) => item.id === selectedIslId) ||
     filteredIslLessons[0] ||
-    ISL_CURRICULUM_TOPICS[0];
+    allIslLessons[0];
   const currentIslDriveFolder = getIslDriveFolderForLetter(currentIslLesson.driveLetter);
-  const matchingIslPoseRef =
-    currentIslLesson.category === 'alphabets'
-      ? ISL_DICTIONARY.find(
-          (s) =>
-            s.category === 'alphabets' &&
-            (s.gloss === currentIslLesson.driveLetter || s.gloss === `LETTER_${currentIslLesson.driveLetter}`)
-        )
-      : ISL_DICTIONARY.find((s) => s.gloss === currentIslLesson.gloss);
-  const currentIslAvatarSign: SignDictionaryEntry = {
-    id: currentIslLesson.id,
-    gloss:
-      currentIslLesson.category === 'alphabets'
-        ? `LETTER ${currentIslLesson.driveLetter}`
-        : currentIslLesson.gloss,
-    meanings: currentIslLesson.meanings,
-    category:
-      currentIslLesson.category === 'grammar' || currentIslLesson.category === 'daily'
-        ? 'everyday'
-        : currentIslLesson.category,
-    twoHanded: Boolean(matchingIslPoseRef?.twoHanded ?? currentIslLesson.category === 'alphabets'),
-    isDynamic: Boolean(matchingIslPoseRef?.isDynamic),
-    motionInstructions: currentIslLesson.guidance,
-    demonstrationSource: `Indian Sign Language (ISL) Drive Library — Folder ${currentIslLesson.driveLetter}`,
-    license: 'ISL Educational Reference',
-    reviewStatus: 'educator-reviewed',
-    modelCompatibility: 'calibrated-only',
-    regionalVariations: ['Indian Sign Language (Regional Variations Apply)'],
-    avatarPoseKey:
-      currentIslLesson.category === 'alphabets'
-        ? `alpha_${currentIslLesson.driveLetter.toLowerCase()}`
-        : matchingIslPoseRef?.avatarPoseKey || 'idle',
-    youtubeVideoId: 'youtubeVideoId' in currentIslLesson ? currentIslLesson.youtubeVideoId : undefined,
-    youtubeTitle: 'youtubeTitle' in currentIslLesson ? currentIslLesson.youtubeTitle : undefined,
-  };
+  const currentIslAvatarSign = currentIslLesson.dictionaryEntry;
 
   const activePracticeGloss = currentIslLesson.gloss;
   const activePracticeId = currentIslLesson.id;
@@ -334,20 +415,21 @@ export const AiTutorPage: React.FC = () => {
         <>
           <div className="flex flex-wrap gap-2">
             {[
-              { key: 'all', label: `All ISL Modules (${allIslLessons.length})` },
-              { key: 'greetings', label: 'Greetings & Politeness' },
-              { key: 'daily', label: 'Everyday Signs' },
-              { key: 'emergency', label: 'Emergency Care' },
-              { key: 'alphabets', label: 'ISL A–Z Video Folders (26)' },
+              { key: 'all', label: `All ISL Signs (${categoryCounts.all})` },
+              { key: 'greetings', label: `${CATEGORY_LABELS.greetings} (${categoryCounts.greetings || 0})` },
+              { key: 'everyday', label: `Everyday Signs (${categoryCounts.everyday || 0})` },
+              { key: 'food_water', label: `${CATEGORY_LABELS.food_water} (${categoryCounts.food_water || 0})` },
+              { key: 'education', label: `${CATEGORY_LABELS.education} (${categoryCounts.education || 0})` },
+              { key: 'transportation', label: `${CATEGORY_LABELS.transportation} (${categoryCounts.transportation || 0})` },
+              { key: 'emergency', label: `Emergency Care (${categoryCounts.emergency || 0})` },
+              { key: 'objects', label: `${CATEGORY_LABELS.objects} (${categoryCounts.objects || 0})` },
+              { key: 'numbers', label: `Numbers 0–10 (${categoryCounts.numbers || 0})` },
+              { key: 'alphabets', label: `ISL A–Z Video Folders (${categoryCounts.alphabets || 0})` },
             ].map((cat) => (
               <button
                 key={cat.key}
                 type="button"
-                onClick={() =>
-                  setIslCategory(
-                    cat.key as 'all' | 'alphabets' | 'greetings' | 'daily' | 'emergency'
-                  )
-                }
+                onClick={() => setIslCategory(cat.key as 'all' | SignCategory)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                   islCategory === cat.key
                     ? 'btn-gold-primary'
@@ -451,9 +533,16 @@ export const AiTutorPage: React.FC = () => {
                       <Volume2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                       <span>Read Lesson Aloud</span>
                     </button>
-                    {'youtubeVideoId' in currentIslLesson && currentIslLesson.youtubeVideoId && (
+                    <Link
+                      to={`/dictionary?sign=${encodeURIComponent(currentIslLesson.id)}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-primary)] text-xs font-semibold hover:border-[var(--accent-primary)]"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                      <span>View in Dictionary</span>
+                    </Link>
+                    {currentIslAvatarSign.youtubeVideoId && (
                       <a
-                        href={`https://www.youtube.com/watch?v=${currentIslLesson.youtubeVideoId}`}
+                        href={`https://www.youtube.com/watch?v=${currentIslAvatarSign.youtubeVideoId}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] text-xs font-semibold hover:bg-[var(--accent-primary)]/25"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getMascotStateTargets, MASCOT_STATES } from '../components/avatar/mascotStates';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { EmergencyPage } from '../pages/EmergencyPage';
 import { LandingPage } from '../pages/LandingPage';
@@ -15,7 +15,7 @@ import { AppLayout } from '../components/layout/AppLayout';
 import { SignDemonstrationPlayer } from '../components/sign/SignDemonstrationPlayer';
 import { HeroCalibration } from '../components/animations/HeroCalibration';
 import { SectionTransition } from '../components/animations/SectionTransition';
-import { ESSENTIAL_28_GLOSSES, GeometricLandmarkClassifier, RecognitionPipeline } from '../services/ai/signClassifier';
+import { analyzeMotionTrajectory, ESSENTIAL_28_GLOSSES, ESSENTIAL_ISL_GLOSSES, GeometricLandmarkClassifier, RecognitionPipeline, VOLUME_2_50_GLOSSES } from '../services/ai/signClassifier';
 import {
   predictIslAlphabetFromFrame,
   predictNumberFromFrame,
@@ -82,7 +82,7 @@ describe('EmergencyPage, ISL Recognition & Confidence Gating', () => {
     expect(res.acceptedGloss).toBeNull();
   });
 
-  it('restricts word recognition strictly to the 28 Essential ISL Guide signs (no Drive signs like KNOW/CAR/SCHOOL)', () => {
+  it('restricts word recognition strictly to the 78 Essential ISL Guide signs (Vol 1 28 + Vol 2 50, zero Drive-only signs)', () => {
     const classifier = new GeometricLandmarkClassifier();
     const hand = makeBaseHand(0.5, 0.42);
     hand[9] = { x: 0.5, y: 0.33, z: 0 };
@@ -101,13 +101,15 @@ describe('EmergencyPage, ISL Recognition & Confidence Gating', () => {
       lightingScore: 80,
     });
     expect(ESSENTIAL_28_GLOSSES.size).toBe(28);
+    expect(VOLUME_2_50_GLOSSES.size).toBe(50);
+    expect(ESSENTIAL_ISL_GLOSSES.size).toBe(78);
     expect(preds[0].gloss).toBe('NAME');
     for (const pred of preds) {
-      expect(pred.isUnknown || ESSENTIAL_28_GLOSSES.has(pred.gloss)).toBe(true);
+      expect(pred.isUnknown || ESSENTIAL_ISL_GLOSSES.has(pred.gloss)).toBe(true);
     }
-    expect(ESSENTIAL_28_GLOSSES.has('KNOW')).toBe(false);
-    expect(ESSENTIAL_28_GLOSSES.has('CAR')).toBe(false);
-    expect(ESSENTIAL_28_GLOSSES.has('SCHOOL')).toBe(false);
+    expect(ESSENTIAL_ISL_GLOSSES.has('KNOW')).toBe(false);
+    expect(ESSENTIAL_ISL_GLOSSES.has('CAR')).toBe(false);
+    expect(ESSENTIAL_ISL_GLOSSES.has('SCHOOL')).toBe(false);
   });
 
   it('includes all ISLRTC A-Z letters and 0-10 numbers in ISL_DICTIONARY with zero ASL entries', () => {
@@ -935,5 +937,257 @@ describe('HeroCalibration and SectionTransition animations', () => {
       'GOOD_NIGHT',
     ]);
     expect(res.unsupportedTokens).toEqual([]);
+  });
+
+  it('allows Two-Way Speech Mode in English, Telugu, and Hindi, translates to English, and converts to ISL signs', async () => {
+    useSettingsStore.getState().setLanguage('en');
+    useSettingsStore.getState().setOnline(false);
+
+    const instances: Array<{
+      lang: string;
+      interimResults: boolean;
+      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onerror: ((ev: { error: string }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    }> = [];
+
+    class MockSpeechRecognition {
+      lang = '';
+      interimResults = false;
+      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null = null;
+      onerror: ((ev: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        instances.push(this);
+      }
+      stop() {
+        this.onend?.();
+      }
+    }
+
+    const win = window as unknown as Record<string, unknown>;
+    const prevRec = win.SpeechRecognition;
+    win.SpeechRecognition = MockSpeechRecognition;
+
+    try {
+      render(
+        <MemoryRouter>
+          <TwoWayConversationPage />
+        </MemoryRouter>
+      );
+
+      // Select Telugu speech mode while website UI stays in English
+      fireEvent.click(screen.getByRole('button', { name: 'Speak in తెలుగు' }));
+      expect(useSettingsStore.getState().speech.language).toBe('en');
+
+      fireEvent.click(screen.getByRole('button', { name: /Toggle Speech Mode/i }));
+      expect(instances[0].lang).toBe('te-IN');
+
+      // Simulate Telugu speech input
+      instances[0].onresult?.({
+        results: [[{ transcript: 'నాకు నీళ్ళు కావాలి' }]],
+      });
+      instances[0].onend?.();
+
+      await waitFor(() => {
+        expect(screen.getAllByText('I want some water.').length).toBeGreaterThanOrEqual(1);
+      });
+      expect(screen.getByText(/Translated \(TE → English → ISL\)/i)).toBeInTheDocument();
+      expect(screen.getByText('ISL Sign Sequence (1 / 3)')).toBeInTheDocument();
+      expect(screen.getByText('I + WANT + WATER')).toBeInTheDocument();
+
+      // Switch to Hindi speech mode
+      fireEvent.click(screen.getByRole('button', { name: 'Speak in हिन्दी' }));
+      fireEvent.click(screen.getByRole('button', { name: /Toggle Speech Mode/i }));
+      expect(instances[1].lang).toBe('hi-IN');
+
+      instances[1].onresult?.({
+        results: [[{ transcript: 'मुझे मदद चाहिए' }]],
+      });
+      instances[1].onend?.();
+
+      await waitFor(() => {
+        expect(screen.getAllByText('I need help.').length).toBeGreaterThanOrEqual(1);
+      });
+      expect(screen.getByText(/Translated \(HI → English → ISL\)/i)).toBeInTheDocument();
+
+      // Switch back to English speech mode
+      fireEvent.click(screen.getByRole('button', { name: 'Speak in English' }));
+      fireEvent.click(screen.getByRole('button', { name: /Toggle Speech Mode/i }));
+      expect(instances[2].lang).toBe('en-IN');
+    } finally {
+      win.SpeechRecognition = prevRec;
+      useSettingsStore.getState().setOnline(true);
+    }
+  });
+
+  it('supports all 50 Volume 2 ISL signs across 3D Avatar poses, MediaPipe landmarks, and reverse translator', () => {
+    const vol2 = [
+      'BROTHER', 'SISTER', 'TEACHER', 'STUDENT', 'CHILD', 'PEOPLE',
+      'TODAY', 'TOMORROW', 'YESTERDAY', 'NIGHT', 'TIME', 'LATE',
+      'WHY', 'WHEN', 'HOW_MANY', 'I', 'YOU', 'WE',
+      'STAND', 'WALK', 'RUN', 'READ', 'WRITE', 'LISTEN',
+      'SEE', 'SPEAK', 'LEARN', 'GIVE', 'TAKE', 'OPEN',
+      'CLOSE', 'BIG', 'SMALL', 'HOT', 'COLD', 'BAD',
+      'TEA', 'MILK', 'FRUIT', 'BUY', 'KEY', 'CLOTHES',
+      'BUS', 'TRAIN', 'AIRPLANE', 'ROAD', 'LEFT', 'RIGHT',
+      'TIRED', 'ANGRY',
+    ];
+    expect(vol2).toHaveLength(50);
+
+    for (const gloss of vol2) {
+      const entry = ISL_DICTIONARY.find((s) => s.gloss === gloss);
+      expect(entry).toBeDefined();
+      expect(entry?.avatarPoseKey).toBeTruthy();
+      expect(hasPose(entry!.avatarPoseKey!)).toBe(true);
+      const targets = getPoseTargets(entry!.avatarPoseKey!, 0.7);
+      expect(targets.rFingers).toHaveLength(5);
+      expect(targets.lFingers).toHaveLength(5);
+    }
+
+    const classifier = new GeometricLandmarkClassifier();
+
+    // AIRPLANE: ILY hand (thumb + index + pinky extended)
+    const ily = makeBaseHand(0.5, 0.5);
+    ily[3] = { x: 0.45, y: 0.47, z: 0 };
+    ily[4] = { x: 0.41, y: 0.43, z: 0 };
+    ily[6] = { x: 0.48, y: 0.35, z: 0 };
+    ily[8] = { x: 0.48, y: 0.25, z: 0 };
+    ily[18] = { x: 0.54, y: 0.37, z: 0 };
+    ily[20] = { x: 0.54, y: 0.28, z: 0 };
+    expect(
+      classifier.predictFromFrame({
+        timestamp: 10,
+        rightHand: ily,
+        handedness: ['Right'],
+        lightingScore: 80,
+      })[0].gloss
+    ).toBe('AIRPLANE');
+
+    // BROTHER: both index fingers extended horizontally inward meeting near center
+    const bLeft = makeBaseHand(0.36, 0.55);
+    bLeft[5] = { x: 0.42, y: 0.52, z: 0 };
+    bLeft[6] = { x: 0.46, y: 0.52, z: 0 };
+    bLeft[8] = { x: 0.49, y: 0.52, z: 0 };
+    const bRight = makeBaseHand(0.64, 0.55);
+    bRight[5] = { x: 0.58, y: 0.52, z: 0 };
+    bRight[6] = { x: 0.54, y: 0.52, z: 0 };
+    bRight[8] = { x: 0.51, y: 0.52, z: 0 };
+    expect(
+      classifier.predictFromFrame({
+        timestamp: 11,
+        leftHand: bLeft,
+        rightHand: bRight,
+        handedness: ['Left', 'Right'],
+        lightingScore: 80,
+      })[0].gloss
+    ).toBe('BROTHER');
+
+    // Reverse translator maps Volume 2 sentences with WH-final order
+    const rev = translateTextToIsl('Tomorrow we read and buy fruit when');
+    expect(rev.islGlossSequence).toEqual(['TOMORROW', 'WE', 'READ', 'BUY', 'FRUIT', 'WHEN']);
+    expect(rev.unsupportedTokens).toEqual([]);
+  });
+
+  it('recognizes dynamic motion trajectories, facial expressions, head movements, and body posture', async () => {
+    // 1. Horizontal wave motion -> GOODBYE & motion telemetry populated
+    const makeOpenPalmAt = (cx: number, cy: number) => {
+      const h = makeBaseHand(cx, cy);
+      h[3] = { x: cx - 0.05, y: cy - 0.04, z: 0 };
+      h[4] = { x: cx - 0.08, y: cy - 0.07, z: 0 };
+      [5, 9, 13, 17].forEach((m, i) => {
+        h[m] = { x: cx - 0.03 + i * 0.02, y: cy - 0.1, z: 0 };
+      });
+      [6, 10, 14, 18].forEach((p, i) => {
+        h[p] = { x: cx - 0.03 + i * 0.02, y: cy - 0.15, z: 0 };
+      });
+      [8, 12, 16, 20].forEach((t, i) => {
+        h[t] = { x: cx - 0.03 + i * 0.02, y: cy - 0.21, z: 0 };
+      });
+      return h;
+    };
+
+    const waveXs = [0.46, 0.54, 0.45, 0.55, 0.46, 0.54];
+    const pipeline = new RecognitionPipeline();
+    let lastRes;
+    for (let i = 0; i < waveXs.length; i++) {
+      lastRes = await pipeline.processFrame(
+        {
+          timestamp: 100 + i * 40,
+          rightHand: makeOpenPalmAt(waveXs[i], 0.5),
+          handedness: ['Right'],
+          lightingScore: 80,
+          faceExpression: {
+            browRaise: 0.45,
+            browFurrow: 0.05,
+            smile: 0.1,
+            jawOpen: 0.05,
+            label: 'question',
+          },
+          headMovement: { pitch: 0, yaw: 0.2, roll: 0, label: 'shaking' },
+          bodyPosture: { shoulderTilt: 0, shoulderDrop: 0.04, forwardLean: 0, label: 'slumped' },
+        },
+        30,
+        { confidenceThreshold: 0.72, unknownThreshold: 0.45, duplicateCooldownMs: 1200 }
+      );
+    }
+
+    expect(lastRes?.motion?.isDynamic).toBe(true);
+    expect(lastRes?.motion?.direction).toBe('wave');
+    expect(lastRes?.headMovement?.label).toBe('shaking');
+    expect(lastRes?.bodyPosture?.label).toBe('slumped');
+    expect(lastRes?.nonManualGrammar?.isQuestion).toBe(true);
+    expect(lastRes?.nonManualGrammar?.isNegated).toBe(true);
+
+    // 2. Motion-based OPEN (two hands spreading outward) vs CLOSE (two hands coming inward)
+    const openHistory = [0.42, 0.36, 0.3, 0.24].map((lx, idx) => ({
+      timestamp: idx * 33,
+      leftHand: makeOpenPalmAt(lx, 0.55),
+      rightHand: makeOpenPalmAt(1 - lx, 0.55),
+      handedness: ['Left' as const, 'Right' as const],
+      lightingScore: 80,
+    }));
+    const trajOpen = analyzeMotionTrajectory(openHistory);
+    expect(trajOpen.direction).toBe('opening');
+
+    const classifier = new GeometricLandmarkClassifier();
+    expect(
+      classifier.predictFromFrame(openHistory[openHistory.length - 1], openHistory)[0].gloss
+    ).toBe('OPEN');
+
+    // 3. Angry facial expression + upward hands -> ANGRY
+    const angryHistory = [0.64, 0.6, 0.56, 0.52].map((cy, idx) => ({
+      timestamp: idx * 33,
+      leftHand: makeOpenPalmAt(0.4, cy),
+      rightHand: makeOpenPalmAt(0.6, cy),
+      handedness: ['Left' as const, 'Right' as const],
+      lightingScore: 80,
+      faceExpression: {
+        browRaise: 0.05,
+        browFurrow: 0.6,
+        smile: 0,
+        jawOpen: 0.1,
+        mouthFrown: 0.4,
+        label: 'angry' as const,
+      },
+    }));
+    expect(
+      classifier.predictFromFrame(angryHistory[angryHistory.length - 1], angryHistory)[0].gloss
+    ).toBe('ANGRY');
+
+    // 4. Slumped body posture + downward open hands -> TIRED
+    const tiredHistory = [0.46, 0.5, 0.54, 0.58].map((cy, idx) => ({
+      timestamp: idx * 33,
+      leftHand: makeOpenPalmAt(0.42, cy),
+      rightHand: makeOpenPalmAt(0.58, cy),
+      handedness: ['Left' as const, 'Right' as const],
+      lightingScore: 80,
+      bodyPosture: { shoulderTilt: 0, shoulderDrop: 0.05, forwardLean: 0, label: 'slumped' as const },
+    }));
+    expect(
+      classifier.predictFromFrame(tiredHistory[tiredHistory.length - 1], tiredHistory)[0].gloss
+    ).toBe('TIRED');
   });
 });

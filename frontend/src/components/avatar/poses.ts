@@ -584,14 +584,738 @@ export function getPoseTargets(key: string, t: number): PoseTargets {
         browLift: 0.015,
       };
     case 'learn_forehead':
+    case 'student_learn': {
+      const k = (1 - Math.cos(t * 2.1)) / 2;
+      const curl = 0.45 * (1 - k) + 0.12 * k;
       return {
         ...base,
-        rShoulderX: -0.78,
-        rShoulderY: 0.65,
-        rShoulderZ: -0.15,
-        rElbowX: -2.15 + Math.sin(t * 2.4) * 0.18,
-        rFingers: [0.4 + Math.sin(t * 2.4) * 0.45, 0.35 + Math.sin(t * 2.4) * 0.65, 0.35 + Math.sin(t * 2.4) * 0.65, 0.35 + Math.sin(t * 2.4) * 0.65, 0.35 + Math.sin(t * 2.4) * 0.65],
+        lShoulderX: -0.45,
+        lShoulderZ: 0.25,
+        lShoulderY: -0.42,
+        lElbowX: -1.25,
+        lWristY: -0.15,
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        rShoulderX: -0.52 - k * 0.28,
+        rShoulderZ: -0.2,
+        rShoulderY: 0.55 + k * 0.12,
+        rElbowX: -1.35 - k * 0.92,
+        rWristY: 0.25,
+        rFingers: [curl, curl, curl, curl, curl],
       };
+    }
+    case 'brother_touch': {
+      const k = (1 - Math.cos(t * 2.3)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.48,
+        lShoulderX: -0.48,
+        rShoulderZ: -0.46 + k * 0.28,
+        lShoulderZ: 0.46 - k * 0.28,
+        rShoulderY: 0.22 + k * 0.42,
+        lShoulderY: -0.22 - k * 0.42,
+        rElbowX: -1.25 - k * 0.15,
+        lElbowX: -1.25 - k * 0.15,
+        rWristY: HALF,
+        lWristY: -HALF,
+        rFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
+        lFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
+      };
+    }
+    case 'sister_nose': {
+      const k = (1 - Math.cos(t * 2.0)) / 2;
+      const firstHalf = Math.min(1, k * 2);
+      const secondHalf = Math.max(0, (k - 0.5) * 2);
+      return {
+        ...base,
+        lShoulderX: -0.46 * secondHalf,
+        lShoulderZ: 0.42 - secondHalf * 0.22,
+        lShoulderY: -0.55 * secondHalf,
+        lElbowX: -1.35 * secondHalf,
+        lFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
+        rShoulderX: -0.78 + secondHalf * 0.3,
+        rShoulderZ: -0.18 - secondHalf * 0.04,
+        rShoulderY: 0.55 + secondHalf * 0.1,
+        rElbowX: -2.28 + secondHalf * 0.92,
+        rWristY: HALF * 0.7,
+        rFingers: [0.85 * (1 - firstHalf) + 1.2 * secondHalf, 0.85 * (1 - firstHalf) + 0.05 * secondHalf, 1.45, 1.45, 1.45],
+      };
+    }
+    case 'teacher_temples': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
+      const curl = 0.88 * (1 - k * 0.2);
+      return {
+        ...base,
+        rShoulderX: -0.72 + k * 0.18,
+        lShoulderX: -0.72 + k * 0.18,
+        rShoulderZ: -0.34 - k * 0.26,
+        lShoulderZ: 0.34 + k * 0.26,
+        rShoulderY: 0.25 - k * 0.25,
+        lShoulderY: -0.25 + k * 0.25,
+        rElbowX: -2.25 + k * 0.78,
+        lElbowX: -2.25 + k * 0.78,
+        rFingers: [curl, curl, curl, curl, curl],
+        lFingers: [curl, curl, curl, curl, curl],
+        browLift: 0.01 * k,
+      };
+    }
+    case 'baby_cradle': {
+      const sway = Math.sin(t * 2.6) * 0.18;
+      return {
+        ...base,
+        rShoulderX: -0.45,
+        lShoulderX: -0.45,
+        rShoulderZ: -0.15,
+        lShoulderZ: 0.15,
+        rShoulderY: 0.72 + sway,
+        lShoulderY: -0.72 + sway,
+        rElbowX: -1.45,
+        lElbowX: -1.45,
+        rWristY: 0.15,
+        lWristY: -0.15,
+        rFingers: [0.1, 0.1, 0.1, 0.1, 0.1],
+        lFingers: [0.1, 0.1, 0.1, 0.1, 0.1],
+        headY: sway * 0.45,
+        headX: 0.08,
+      };
+    }
+    case 'people_circle': {
+      const s = Math.sin(t * 3.0);
+      const c = Math.cos(t * 3.0);
+      return {
+        ...base,
+        rShoulderX: -0.48 + s * 0.12,
+        lShoulderX: -0.48 - s * 0.12,
+        rShoulderZ: -0.28 + c * 0.08,
+        lShoulderZ: 0.28 - c * 0.08,
+        rShoulderY: 0.22,
+        lShoulderY: -0.22,
+        rElbowX: -1.15 + c * 0.15,
+        lElbowX: -1.15 - c * 0.15,
+        rWristX: 1.05,
+        lWristX: 1.05,
+        rFingers: [1.2, 0.05, 0.05, 1.45, 1.45],
+        lFingers: [1.2, 0.05, 0.05, 1.45, 1.45],
+      };
+    }
+    case 'today_drop': {
+      const k = Math.pow((1 - Math.cos(t * 2.6)) / 2, 1.4);
+      return {
+        ...base,
+        rShoulderX: -0.48 + k * 0.18,
+        lShoulderX: -0.48 + k * 0.18,
+        rShoulderZ: -0.28,
+        lShoulderZ: 0.28,
+        rElbowX: -1.45 + k * 0.55,
+        lElbowX: -1.45 + k * 0.55,
+        rWristY: -0.25,
+        lWristY: 0.25,
+        rFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+      };
+    }
+    case 'tomorrow_arc': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.72 + k * 0.22,
+        rShoulderZ: -0.24 - k * 0.14,
+        rShoulderY: 0.35 - k * 0.25,
+        rElbowX: -2.28 + k * 0.95,
+        rWristY: HALF,
+        rFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+      };
+    }
+    case 'yesterday_back': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.45 + k * 0.55,
+        rShoulderZ: -0.35,
+        rShoulderY: -0.15 - k * 0.25,
+        rElbowX: -1.75 - k * 0.45,
+        rWristY: HALF,
+        rFingers: [0.05, 1.45, 1.45, 1.45, 1.45],
+        headY: -0.08 * k,
+      };
+    }
+    case 'night_set': {
+      const k = (1 - Math.cos(t * 2.0)) / 2;
+      return {
+        ...base,
+        lShoulderX: -0.46,
+        lShoulderZ: 0.22,
+        lShoulderY: -0.62,
+        lElbowX: -1.35,
+        lWristY: -HALF,
+        lFingers: [0.1, 0.08, 0.08, 0.08, 0.08],
+        rShoulderX: -0.58 + k * 0.25,
+        rShoulderZ: -0.22 + k * 0.14,
+        rShoulderY: 0.38 + k * 0.22,
+        rElbowX: -1.75 + k * 0.65,
+        rWristX: 0.4 * k,
+        rFingers: [0.25, 0.3, 0.3, 0.3, 0.3],
+      };
+    }
+    case 'time_wrist': {
+      const tap = Math.abs(Math.sin(t * 3.8)) * 0.18;
+      return {
+        ...base,
+        lShoulderX: -0.48,
+        lShoulderZ: 0.24,
+        lShoulderY: -0.52,
+        lElbowX: -1.35,
+        lWristY: -Math.PI * 0.78,
+        lFingers: [0.15, 0.15, 0.15, 0.15, 0.15],
+        rShoulderX: -0.52,
+        rShoulderZ: -0.2,
+        rShoulderY: 0.56,
+        rElbowX: -1.48 + tap,
+        rFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
+        headX: 0.1,
+      };
+    }
+    case 'late_sweep': {
+      const k = (1 - Math.cos(t * 2.3)) / 2;
+      return {
+        ...base,
+        rShoulderX: 0.02 + k * 0.48,
+        rShoulderZ: -0.2 - k * 0.12,
+        rShoulderY: 0.18 - k * 0.25,
+        rElbowX: -0.45 + k * 0.25,
+        rWristY: HALF,
+        rFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+      };
+    }
+    case 'why_temple': {
+      const k = (1 - Math.cos(t * 2.1)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.78 + k * 0.3,
+        rShoulderZ: -0.22 - k * 0.12,
+        rShoulderY: 0.42 - k * 0.2,
+        rElbowX: -2.3 + k * 1.05,
+        rWristY: HALF * (1 + k * 0.3),
+        rFingers: [
+          0.08 * k + 0.2 * (1 - k),
+          0.1 * (1 - k) + 1.45 * k,
+          0.1 * (1 - k) + 1.45 * k,
+          0.1 * (1 - k) + 1.45 * k,
+          0.08 * k + 0.2 * (1 - k),
+        ],
+        browLift: -0.022,
+        headX: -0.05,
+      };
+    }
+    case 'when_circle': {
+      const s = Math.sin(t * 3.8);
+      const c = Math.cos(t * 3.8);
+      return {
+        ...base,
+        lShoulderX: -0.48,
+        lShoulderZ: 0.22,
+        lShoulderY: -0.42,
+        lElbowX: -1.45,
+        lFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
+        rShoulderX: -0.5 + s * 0.08,
+        rShoulderZ: -0.24 + c * 0.1,
+        rShoulderY: 0.46 + c * 0.1,
+        rElbowX: -1.48 + s * 0.1,
+        rFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
+        browLift: -0.018,
+      };
+    }
+    case 'how_many_flick': {
+      const k = Math.pow((1 - Math.cos(t * 2.6)) / 2, 1.3);
+      const curl = 1.42 * (1 - k) + 0.02;
+      return {
+        ...base,
+        rShoulderX: -0.45 - k * 0.18,
+        lShoulderX: -0.45 - k * 0.18,
+        rShoulderZ: -0.26 - k * 0.24,
+        lShoulderZ: 0.26 + k * 0.24,
+        rElbowX: -1.35 - k * 0.28,
+        lElbowX: -1.35 - k * 0.28,
+        rWristY: -0.25,
+        lWristY: 0.25,
+        rFingers: [curl, curl, curl, curl, curl],
+        lFingers: [curl, curl, curl, curl, curl],
+        browLift: -0.02,
+      };
+    }
+    case 'we_shoulder': {
+      const k = (1 - Math.cos(t * 2.0)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.58,
+        rShoulderZ: -0.22 + k * 0.48,
+        rShoulderY: 0.12 + k * 0.85,
+        rElbowX: -1.98 + Math.sin(k * Math.PI) * 0.35,
+        rWristY: Math.PI * 0.85,
+        rFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
+      };
+    }
+    case 'stand_palm': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
+      return {
+        ...base,
+        lShoulderX: -0.48,
+        lShoulderZ: 0.25,
+        lShoulderY: -0.42,
+        lElbowX: -1.28,
+        lWristY: -0.2,
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        rShoulderX: -0.56 + k * 0.12,
+        rShoulderZ: -0.22,
+        rShoulderY: 0.45,
+        rElbowX: -1.52 + k * 0.28,
+        rWristX: 1.05,
+        rFingers: [1.2, 0.05, 0.05, 1.45, 1.45],
+      };
+    }
+    case 'walk_hands': {
+      const s = Math.sin(t * 4.0);
+      return {
+        ...base,
+        rShoulderX: -0.35 + s * 0.14,
+        lShoulderX: -0.35 - s * 0.14,
+        rShoulderZ: -0.22,
+        lShoulderZ: 0.22,
+        rElbowX: -1.15 - Math.max(0, s) * 0.2,
+        lElbowX: -1.15 - Math.max(0, -s) * 0.2,
+        rWristY: Math.PI * 0.85,
+        lWristY: -Math.PI * 0.85,
+        rFingers: [0.08, 0.06, 0.06, 0.06, 0.06],
+        lFingers: [0.08, 0.06, 0.06, 0.06, 0.06],
+      };
+    }
+    case 'run_fists': {
+      const s = Math.sin(t * 5.8);
+      const c = Math.cos(t * 5.8);
+      return {
+        ...base,
+        rShoulderX: -0.2 + s * 0.28,
+        lShoulderX: -0.2 - s * 0.28,
+        rShoulderZ: -0.24,
+        lShoulderZ: 0.24,
+        rElbowX: -1.55 + c * 0.22,
+        lElbowX: -1.55 - c * 0.22,
+        rFingers: [1.3, 1.45, 1.45, 1.45, 1.45],
+        lFingers: [1.3, 1.45, 1.45, 1.45, 1.45],
+      };
+    }
+    case 'read_palm': {
+      const k = (1 - Math.cos(t * 2.0)) / 2;
+      const zig = Math.sin(t * 6.4) * 0.1;
+      return {
+        ...base,
+        lShoulderX: -0.5,
+        lShoulderZ: 0.25,
+        lShoulderY: -0.45,
+        lElbowX: -1.38,
+        lWristY: -HALF * 0.65,
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        rShoulderX: -0.58 + k * 0.18,
+        rShoulderZ: -0.2 + zig,
+        rShoulderY: 0.48 + zig,
+        rElbowX: -1.52 + k * 0.35,
+        rFingers: [1.2, 0.05, 0.05, 1.45, 1.45],
+        headX: 0.1,
+      };
+    }
+    case 'listen_ear': {
+      const k = (1 - Math.cos(t * 2.1)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.45 - k * 0.32,
+        rShoulderZ: -0.22 - k * 0.22,
+        rShoulderY: 0.35 - k * 0.2,
+        rElbowX: -1.35 - k * 0.98,
+        rWristY: HALF * 0.6,
+        rFingers: [0.35, 0.35, 0.35, 0.35, 0.35],
+        headY: -0.14 * k,
+        headX: 0.08 * k,
+      };
+    }
+    case 'see_eyes': {
+      const k = (1 - Math.cos(t * 2.3)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.78 + k * 0.18,
+        rShoulderZ: -0.16,
+        rShoulderY: 0.38 - k * 0.32,
+        rElbowX: -2.25 + k * 0.95,
+        rWristY: Math.PI * 0.75,
+        rFingers: [1.2, 0.05, 0.05, 1.45, 1.45],
+      };
+    }
+    case 'speak_mouth': {
+      const k = (1 - Math.cos(t * 3.2)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.68 + k * 0.12,
+        rShoulderZ: -0.16,
+        rShoulderY: 0.45 - k * 0.22,
+        rElbowX: -2.18 + k * 0.55,
+        rWristY: HALF,
+        rFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
+      };
+    }
+    case 'give_offer': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.45 - k * 0.28,
+        lShoulderX: -0.45 - k * 0.28,
+        rShoulderZ: -0.26,
+        lShoulderZ: 0.26,
+        rElbowX: -1.45 + k * 0.75,
+        lElbowX: -1.45 + k * 0.75,
+        rWristY: -0.2,
+        lWristY: 0.2,
+        rFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+      };
+    }
+    case 'take_pull': {
+      const k = (1 - Math.cos(t * 2.4)) / 2;
+      const curl = 0.08 * (1 - k) + 1.42 * k;
+      return {
+        ...base,
+        rShoulderX: -0.52 + k * 0.12,
+        lShoulderX: -0.52 + k * 0.12,
+        rShoulderZ: -0.62 + k * 0.36,
+        lShoulderZ: 0.62 - k * 0.36,
+        rShoulderY: -0.1 + k * 0.45,
+        lShoulderY: 0.1 - k * 0.45,
+        rElbowX: -0.85 - k * 0.78,
+        lElbowX: -0.85 - k * 0.78,
+        rFingers: [curl, curl, curl, curl, curl],
+        lFingers: [curl, curl, curl, curl, curl],
+      };
+    }
+    case 'open_doors': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.48,
+        lShoulderX: -0.48,
+        rShoulderZ: -0.16 - k * 0.48,
+        lShoulderZ: 0.16 + k * 0.48,
+        rShoulderY: 0.42 - k * 0.55,
+        lShoulderY: -0.42 + k * 0.55,
+        rElbowX: -1.35 + k * 0.22,
+        lElbowX: -1.35 + k * 0.22,
+        rWristY: HALF,
+        lWristY: -HALF,
+        rFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+      };
+    }
+    case 'close_doors': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.48,
+        lShoulderX: -0.48,
+        rShoulderZ: -0.64 + k * 0.48,
+        lShoulderZ: 0.64 - k * 0.48,
+        rShoulderY: -0.12 + k * 0.54,
+        lShoulderY: 0.12 - k * 0.54,
+        rElbowX: -1.12 - k * 0.22,
+        lElbowX: -1.12 - k * 0.22,
+        rWristY: HALF,
+        lWristY: -HALF,
+        rFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+      };
+    }
+    case 'big_apart': {
+      const k = (1 - Math.cos(t * 2.0)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.48,
+        lShoulderX: -0.48,
+        rShoulderZ: -0.22 - k * 0.52,
+        lShoulderZ: 0.22 + k * 0.52,
+        rElbowX: -1.25 + k * 0.2,
+        lElbowX: -1.25 + k * 0.2,
+        rWristY: HALF,
+        lWristY: -HALF,
+        rFingers: [0.4, 0.5, 0.5, 0.5, 0.5],
+        lFingers: [0.4, 0.5, 0.5, 0.5, 0.5],
+        browLift: 0.015 * k,
+      };
+    }
+    case 'small_close': {
+      const k = (1 - Math.cos(t * 2.1)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.48,
+        lShoulderX: -0.48,
+        rShoulderZ: -0.52 + k * 0.34,
+        lShoulderZ: 0.52 - k * 0.34,
+        rShoulderY: 0.12 + k * 0.28,
+        lShoulderY: -0.12 - k * 0.28,
+        rElbowX: -1.28,
+        lElbowX: -1.28,
+        rWristY: HALF,
+        lWristY: -HALF,
+        rFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+      };
+    }
+    case 'hot_mouth': {
+      const k = Math.pow((1 - Math.cos(t * 2.8)) / 2, 1.4);
+      const curl = 0.85 * (1 - k) + 0.04 * k;
+      return {
+        ...base,
+        rShoulderX: -0.72 + k * 0.24,
+        rShoulderZ: -0.16 - k * 0.26,
+        rShoulderY: 0.48 - k * 0.35,
+        rElbowX: -2.2 + k * 0.92,
+        rWristX: 0.4 * k,
+        rFingers: [curl, curl, curl, curl, curl],
+      };
+    }
+    case 'cold_shiver': {
+      const shiver = Math.sin(t * 14) * 0.06;
+      return {
+        ...base,
+        rShoulderX: -0.42,
+        lShoulderX: -0.42,
+        rShoulderZ: -0.18 + shiver,
+        lShoulderZ: 0.18 - shiver,
+        rShoulderY: 0.52,
+        lShoulderY: -0.52,
+        rElbowX: -1.68,
+        lElbowX: -1.68,
+        rFingers: [1.3, 1.45, 1.45, 1.45, 1.45],
+        lFingers: [1.3, 1.45, 1.45, 1.45, 1.45],
+        headX: 0.1,
+        browLift: -0.015,
+      };
+    }
+    case 'bad_chin': {
+      const k = (1 - Math.cos(t * 2.4)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.72 + k * 0.24,
+        rShoulderZ: -0.14 - k * 0.18,
+        rShoulderY: 0.55 - k * 0.35,
+        rElbowX: -2.18 + k * 0.88,
+        rWristX: 0.95 * k,
+        rWristY: Math.PI * (1 - k * 0.5),
+        rFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        headX: 0.08 * k,
+        browLift: -0.018,
+      };
+    }
+    case 'tea_stir': {
+      const s = Math.sin(t * 4.2);
+      const c = Math.cos(t * 4.2);
+      return {
+        ...base,
+        lShoulderX: -0.46,
+        lShoulderZ: 0.24,
+        lShoulderY: -0.42,
+        lElbowX: -1.25,
+        lWristY: -0.25,
+        lFingers: [0.45, 0.55, 0.55, 0.55, 0.55],
+        rShoulderX: -0.52 + s * 0.05,
+        rShoulderZ: -0.22 + c * 0.06,
+        rShoulderY: 0.45 + c * 0.06,
+        rElbowX: -1.42,
+        rFingers: [0.85, 0.85, 1.35, 1.35, 1.35],
+      };
+    }
+    case 'milk_squeeze': {
+      const rPhase = Math.max(0, Math.sin(t * 3.8));
+      const lPhase = Math.max(0, -Math.sin(t * 3.8));
+      const rCurl = 0.12 + rPhase * 1.3;
+      const lCurl = 0.12 + lPhase * 1.3;
+      return {
+        ...base,
+        rShoulderX: -0.48 + rPhase * 0.08,
+        lShoulderX: -0.48 + lPhase * 0.08,
+        rShoulderZ: -0.26,
+        lShoulderZ: 0.26,
+        rElbowX: -1.28 + rPhase * 0.22,
+        lElbowX: -1.28 + lPhase * 0.22,
+        rFingers: [rCurl, rCurl, rCurl, rCurl, rCurl],
+        lFingers: [lCurl, lCurl, lCurl, lCurl, lCurl],
+      };
+    }
+    case 'fruit_cheek': {
+      return {
+        ...base,
+        rShoulderX: -0.74,
+        rShoulderZ: -0.22,
+        rShoulderY: 0.32,
+        rElbowX: -2.28,
+        rWristZ: Math.sin(t * 4.2) * 0.26,
+        rFingers: [0.85, 0.9, 0.05, 0.05, 0.05],
+      };
+    }
+    case 'buy_hand': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
+      return {
+        ...base,
+        lShoulderX: -0.46,
+        lShoulderZ: 0.24,
+        lShoulderY: -0.4,
+        lElbowX: -1.25,
+        lWristY: -0.2,
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        rShoulderX: -0.52 - k * 0.18,
+        rShoulderZ: -0.22,
+        rShoulderY: 0.42 - k * 0.25,
+        rElbowX: -1.35 + k * 0.62,
+        rWristY: -0.25,
+        rFingers: [0.15, 0.15, 0.15, 0.15, 0.15],
+      };
+    }
+    case 'key_turn': {
+      return {
+        ...base,
+        lShoulderX: -0.48,
+        lShoulderZ: 0.24,
+        lShoulderY: -0.45,
+        lElbowX: -1.32,
+        lWristY: -HALF * 0.7,
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        rShoulderX: -0.52,
+        rShoulderZ: -0.2,
+        rShoulderY: 0.46,
+        rElbowX: -1.32,
+        rWristZ: Math.sin(t * 4.5) * 0.35,
+        rFingers: [1.2, 0.75, 1.45, 1.45, 1.45],
+      };
+    }
+    case 'clothes_brush': {
+      const k = (1 - Math.cos(t * 3.0)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.46 + k * 0.24,
+        lShoulderX: -0.46 + k * 0.24,
+        rShoulderZ: -0.24,
+        lShoulderZ: 0.24,
+        rShoulderY: 0.48,
+        lShoulderY: -0.48,
+        rElbowX: -1.78 + k * 0.58,
+        lElbowX: -1.78 + k * 0.58,
+        rWristY: 0.2,
+        lWristY: -0.2,
+        rFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+      };
+    }
+    case 'train_slide': {
+      const s = Math.sin(t * 4.8) * 0.16;
+      return {
+        ...base,
+        lShoulderX: -0.48,
+        lShoulderZ: 0.24,
+        lShoulderY: -0.44,
+        lElbowX: -1.28,
+        lFingers: [1.2, 0.05, 0.05, 1.45, 1.45],
+        rShoulderX: -0.52 + s * 0.4,
+        rShoulderZ: -0.22 - s * 0.3,
+        rShoulderY: 0.44,
+        rElbowX: -1.32 + s,
+        rFingers: [1.2, 0.05, 0.05, 1.45, 1.45],
+      };
+    }
+    case 'airplane_ily': {
+      const k = (1 - Math.cos(t * 1.9)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.55 - k * 0.35,
+        rShoulderZ: -0.35 - k * 0.15,
+        rShoulderY: 0.15 - k * 0.25,
+        rElbowX: -1.75 + k * 0.85,
+        rWristY: HALF,
+        rFingers: [0.05, 0.05, 1.45, 1.45, 0.05],
+      };
+    }
+    case 'road_forward': {
+      const k = (1 - Math.cos(t * 2.0)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.48 - k * 0.26,
+        lShoulderX: -0.48 - k * 0.26,
+        rShoulderZ: -0.2 - k * 0.06,
+        lShoulderZ: 0.2 + k * 0.06,
+        rElbowX: -1.45 + k * 0.72,
+        lElbowX: -1.45 + k * 0.72,
+        rWristY: HALF,
+        lWristY: -HALF,
+        rFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+        lFingers: [0.05, 0.04, 0.04, 0.04, 0.04],
+      };
+    }
+    case 'left_point': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.48,
+        rShoulderZ: -0.25 + k * 0.22,
+        rShoulderY: 0.25 + k * 0.55,
+        rElbowX: -1.25 + k * 0.45,
+        rFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
+        headY: 0.12 * k,
+      };
+    }
+    case 'right_point': {
+      const k = (1 - Math.cos(t * 2.2)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.48,
+        rShoulderZ: -0.28 - k * 0.55,
+        rShoulderY: 0.1 - k * 0.35,
+        rElbowX: -1.25 + k * 0.55,
+        rFingers: [1.2, 0.05, 1.45, 1.45, 1.45],
+        headY: -0.12 * k,
+      };
+    }
+    case 'tired_slump': {
+      const k = (1 - Math.cos(t * 1.8)) / 2;
+      return {
+        ...base,
+        rShoulderX: -0.42 + k * 0.32,
+        lShoulderX: -0.42 + k * 0.32,
+        rShoulderZ: -0.24,
+        lShoulderZ: 0.24,
+        rShoulderY: 0.55,
+        lShoulderY: -0.55,
+        rElbowX: -1.85 + k * 0.65,
+        lElbowX: -1.85 + k * 0.65,
+        rWristY: 0.2,
+        lWristY: -0.2,
+        rFingers: [0.08, 0.06, 0.06, 0.06, 0.06],
+        lFingers: [0.08, 0.06, 0.06, 0.06, 0.06],
+        headX: 0.18 * k,
+        browLift: -0.015,
+      };
+    }
+    case 'angry_claws': {
+      const k = Math.pow((1 - Math.cos(t * 2.8)) / 2, 1.2);
+      const curl = 0.15 + k * 0.72;
+      return {
+        ...base,
+        rShoulderX: -0.35 - k * 0.38,
+        lShoulderX: -0.35 - k * 0.38,
+        rShoulderZ: -0.24 - k * 0.14,
+        lShoulderZ: 0.24 + k * 0.14,
+        rShoulderY: 0.35,
+        lShoulderY: -0.35,
+        rElbowX: -1.15 - k * 0.85,
+        lElbowX: -1.15 - k * 0.85,
+        rFingers: [curl, curl, curl, curl, curl],
+        lFingers: [curl, curl, curl, curl, curl],
+        browLift: -0.032,
+        headX: 0.06,
+      };
+    }
     case 'know_temple':
       return {
         ...base,
@@ -812,6 +1536,51 @@ const ANIMATED = new Set([
   'name_tap',
   'bathroom_shake',
   'learn_forehead',
+  'student_learn',
+  'brother_touch',
+  'sister_nose',
+  'teacher_temples',
+  'baby_cradle',
+  'people_circle',
+  'today_drop',
+  'tomorrow_arc',
+  'yesterday_back',
+  'night_set',
+  'time_wrist',
+  'late_sweep',
+  'why_temple',
+  'when_circle',
+  'how_many_flick',
+  'we_shoulder',
+  'stand_palm',
+  'walk_hands',
+  'run_fists',
+  'read_palm',
+  'listen_ear',
+  'see_eyes',
+  'speak_mouth',
+  'give_offer',
+  'take_pull',
+  'open_doors',
+  'close_doors',
+  'big_apart',
+  'small_close',
+  'hot_mouth',
+  'cold_shiver',
+  'bad_chin',
+  'tea_stir',
+  'milk_squeeze',
+  'fruit_cheek',
+  'buy_hand',
+  'key_turn',
+  'clothes_brush',
+  'train_slide',
+  'airplane_ily',
+  'road_forward',
+  'left_point',
+  'right_point',
+  'tired_slump',
+  'angry_claws',
   'know_temple',
   'what_palms',
   'where_wave',

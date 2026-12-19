@@ -130,7 +130,7 @@ export interface AppTranslations {
     addBtn: string;
     reportFixBtn: string;
     statuses: Record<'idle' | 'waiting_for_hands' | 'detecting' | 'processing' | 'recognized' | 'low_confidence' | 'unknown_sign' | 'repeat_required' | 'camera_error', string>;
-    expressions: Record<'neutral' | 'question' | 'affirmative' | 'concern', string>;
+    expressions: Record<'neutral' | 'question' | 'affirmative' | 'concern' | 'angry' | 'surprised', string>;
   };
   builder: {
     title: string;
@@ -362,6 +362,8 @@ const EN: AppTranslations = {
       question: 'Question',
       affirmative: 'Affirmative',
       concern: 'Concern',
+      angry: 'Angry',
+      surprised: 'Urgent',
     },
   },
   builder: {
@@ -595,6 +597,8 @@ const TE: AppTranslations = {
       question: 'ప్రశ్న',
       affirmative: 'అంగీకారం',
       concern: 'ఆందోళన',
+      angry: 'కోపం',
+      surprised: 'అత్యవసరం',
     },
   },
   builder: {
@@ -828,6 +832,8 @@ const HI: AppTranslations = {
       question: 'प्रश्न',
       affirmative: 'सहमति',
       concern: 'चिंता',
+      angry: 'गुस्सा',
+      surprised: 'अत्यावश्यक',
     },
   },
   builder: {

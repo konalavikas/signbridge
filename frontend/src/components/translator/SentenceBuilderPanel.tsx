@@ -40,6 +40,8 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
     editedSentence,
     confirmedSentence,
     sentenceResult,
+    nonManualContext,
+    resetNonManualContext,
     removeTokenAt,
     undoLastToken,
     clearSentence,
@@ -195,6 +197,49 @@ export const SentenceBuilderPanel: React.FC<SentenceBuilderPanelProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Non-Manual Grammar Markers (Facial Expression, Head Movement, Body Posture) */}
+      {(nonManualContext.isQuestion ||
+        nonManualContext.isNegated ||
+        nonManualContext.isUrgent ||
+        nonManualContext.isAffirmative ||
+        nonManualContext.bodyPosture !== 'upright') && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="text-slate-400 font-medium">Grammar cues:</span>
+          {nonManualContext.isQuestion && (
+            <span className="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/35 text-sky-300 font-semibold">
+              Question Brows (?)
+            </span>
+          )}
+          {nonManualContext.isNegated && (
+            <span className="px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/35 text-rose-300 font-semibold">
+              Head Shake (Negation)
+            </span>
+          )}
+          {nonManualContext.isUrgent && (
+            <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-amber-300 font-semibold capitalize">
+              {nonManualContext.expression} (!)
+            </span>
+          )}
+          {nonManualContext.isAffirmative && !nonManualContext.isNegated && (
+            <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold">
+              {nonManualContext.headMovement === 'nodding' ? 'Head Nod (Affirmative)' : 'Affirmative'}
+            </span>
+          )}
+          {nonManualContext.bodyPosture !== 'upright' && (
+            <span className="px-2 py-0.5 rounded-md bg-purple-500/15 border border-purple-500/35 text-purple-300 font-semibold capitalize">
+              Posture: {nonManualContext.bodyPosture.replace('_', ' ')}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={resetNonManualContext}
+            className="ml-auto text-[10px] text-slate-400 hover:text-slate-200 underline"
+          >
+            Reset cues
+          </button>
+        </div>
+      )}
 
       {/* Recognized Sign Token Timeline */}
       <div className="space-y-1.5">

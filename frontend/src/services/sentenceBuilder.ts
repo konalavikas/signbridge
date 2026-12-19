@@ -1,4 +1,8 @@
-import type { SentenceConstructionResult, SupportedLanguage } from '../types/sign';
+import type {
+  NonManualGrammarContext,
+  SentenceConstructionResult,
+  SupportedLanguage,
+} from '../types/sign';
 import { ISL_DICTIONARY } from '../data/islDictionary';
 
 interface PhraseRule {
@@ -267,6 +271,86 @@ const DETERMINISTIC_RULES: PhraseRule[] = [
     alternatives: ['There was an accident, please help!'],
     name: 'Emergency Alert: ACCIDENT + HELP',
   },
+  {
+    pattern: ['I', 'TIRED'],
+    en: 'I am tired.',
+    te: 'నాకు అలసటగా ఉంది.',
+    hi: 'मैं थका हुआ हूँ।',
+    alternatives: ['I feel tired.'],
+    name: 'Volume 2 State: I + TIRED',
+  },
+  {
+    pattern: ['I', 'TEA', 'WANT'],
+    en: 'I want some tea.',
+    te: 'నాకు టీ కావాలి.',
+    hi: 'मुझे चाय चाहिए।',
+    alternatives: ['May I have tea, please?'],
+    name: 'Volume 2 SOV: I + TEA + WANT',
+  },
+  {
+    pattern: ['I', 'MILK', 'WANT'],
+    en: 'I want some milk.',
+    te: 'నాకు పాలు కావాలి.',
+    hi: 'मुझे दूध चाहिए।',
+    alternatives: ['Could I have some milk?'],
+    name: 'Volume 2 SOV: I + MILK + WANT',
+  },
+  {
+    pattern: ['I', 'FRUIT', 'BUY'],
+    en: 'I want to buy fruit.',
+    te: 'నేను పండ్లు కొనాలనుకుంటున్నాను.',
+    hi: 'मैं फल खरीदना चाहता हूँ।',
+    alternatives: ['I am buying fruit.'],
+    name: 'Volume 2 SOV: I + FRUIT + BUY',
+  },
+  {
+    pattern: ['TEA', 'HOT'],
+    en: 'The tea is hot.',
+    te: 'టీ వేడిగా ఉంది.',
+    hi: 'चाय गर्म है।',
+    alternatives: ['Tea is hot.'],
+    name: 'Volume 2 Descriptor: TEA + HOT',
+  },
+  {
+    pattern: ['WATER', 'COLD'],
+    en: 'The water is cold.',
+    te: 'నీళ్ళు చల్లగా ఉన్నాయి.',
+    hi: 'पानी ठंडा है।',
+    alternatives: ['Cold water.'],
+    name: 'Volume 2 Descriptor: WATER + COLD',
+  },
+  {
+    pattern: ['BUS', 'WHEN'],
+    en: 'When is the bus?',
+    te: 'బస్సు ఎప్పుడు వస్తుంది?',
+    hi: 'बस कब आएगी?',
+    alternatives: ['What time does the bus arrive?'],
+    name: 'Volume 2 WH-Final: BUS + WHEN',
+  },
+  {
+    pattern: ['TRAIN', 'WHEN'],
+    en: 'When is the train?',
+    te: 'రైలు ఎప్పుడు వస్తుంది?',
+    hi: 'ट्रेन कब आएगी?',
+    alternatives: ['What time is the train?'],
+    name: 'Volume 2 WH-Final: TRAIN + WHEN',
+  },
+  {
+    pattern: ['YOU', 'ANGRY', 'WHY'],
+    en: 'Why are you angry?',
+    te: 'మీకు ఎందుకు కోపం వచ్చింది?',
+    hi: 'आप गुस्सा क्यों हैं?',
+    alternatives: ['Why are you upset?'],
+    name: 'Volume 2 WH-Final: YOU + ANGRY + WHY',
+  },
+  {
+    pattern: ['WE', 'TOMORROW', 'READ'],
+    en: 'We will read tomorrow.',
+    te: 'మేము రేపు చదువుతాము.',
+    hi: 'हम कल पढ़ेंगे।',
+    alternatives: ['Tomorrow we read together.'],
+    name: 'Volume 2 Time-First: WE + TOMORROW + READ',
+  },
 ];
 
 function lookupTokenMeaning(gloss: string, lang: SupportedLanguage): string {
@@ -305,7 +389,107 @@ function collapseFingerspelledRuns(tokens: string[]): string[] {
   return result;
 }
 
-export function buildSentenceFromTokens(rawTokens: string[]): SentenceConstructionResult {
+function applyNonManualGrammar(
+  result: SentenceConstructionResult,
+  nonManual?: Partial<NonManualGrammarContext>
+): SentenceConstructionResult {
+  if (!nonManual || result.tokens.length === 0) {
+    return result;
+  }
+
+  const normalized: NonManualGrammarContext = {
+    expression: nonManual.expression ?? 'neutral',
+    headMovement: nonManual.headMovement ?? 'steady',
+    bodyPosture: nonManual.bodyPosture ?? 'upright',
+    isQuestion: Boolean(nonManual.isQuestion),
+    isNegated: Boolean(nonManual.isNegated),
+    isAffirmative: Boolean(nonManual.isAffirmative),
+    isUrgent: Boolean(nonManual.isUrgent),
+  };
+
+  let en = result.suggestedSentence;
+  let te = result.translations.te;
+  let hi = result.translations.hi;
+  const notes: string[] = [];
+
+  if (normalized.isNegated && !/\b(not|no|don't|cannot|can't|never)\b/i.test(en)) {
+    const core = en.replace(/[.!?]+$/, '');
+    if (/^I am\s+/i.test(core)) {
+      en = core.replace(/^I am\s+/i, 'I am not ') + '.';
+    } else if (/^(You|We) are\s+/i.test(core)) {
+      en = core.replace(/^(You|We) are\s+/i, '$1 are not ') + '.';
+    } else if (/^The (.+?) is\s+/i.test(core)) {
+      en = core.replace(/^The (.+?) is\s+/i, 'The $1 is not ') + '.';
+    } else if (/^(I|You|We)\s+(want|need|have|like|read|write|buy|know)\b/i.test(core)) {
+      en = core.replace(/^(I|You|We)\s+/i, '$1 do not ') + '.';
+    } else {
+      en = `Not: ${core.charAt(0).toLowerCase()}${core.slice(1)}.`;
+    }
+    if (te && !te.includes('కాదు') && !te.includes('లేదు')) {
+      te = `${te.replace(/[.!?]+$/, '')} (కాదు)`;
+    }
+    if (hi && !hi.includes('नहीं')) {
+      hi = `${hi.replace(/[.!?।]+$/, '')} (नहीं)`;
+    }
+    notes.push('Head Shake: Negation');
+  }
+
+  if (normalized.isQuestion && !en.endsWith('?')) {
+    const core = en.replace(/[.!?]+$/, '');
+    if (/^I am\s+/i.test(core)) {
+      en = core.replace(/^I am\s+/i, 'Am I ') + '?';
+    } else if (/^(You|We) are\s+/i.test(core)) {
+      en = core.replace(/^(You|We) are\s+/i, (_, subj) => `Are ${subj.toLowerCase()} `) + '?';
+    } else if (/^The (.+?) is\s+/i.test(core)) {
+      en = core.replace(/^The (.+?) is\s+/i, 'Is the $1 ') + '?';
+    } else if (/^(I|You|We)\s+do not\s+/i.test(core)) {
+      en = core.replace(/^(I|You|We)\s+do not\s+/i, (_, subj) => `Don't ${subj === 'I' ? 'I' : subj.toLowerCase()} `) + '?';
+    } else if (/^(I|You|We)\s+/i.test(core)) {
+      en = core.replace(/^(I|You|We)\s+/i, (_, subj) => `Do ${subj === 'I' ? 'I' : subj.toLowerCase()} `) + '?';
+    } else {
+      en = `${core}?`;
+    }
+    if (te) te = `${te.replace(/[.!?]+$/, '')}?`;
+    if (hi) hi = `${hi.replace(/[.!?।]+$/, '')}?`;
+    notes.push('Question Brows (NMM)');
+  } else if (normalized.isUrgent && en.endsWith('.')) {
+    en = `${en.slice(0, -1)}!`;
+    notes.push(
+      normalized.expression === 'angry'
+        ? 'Angry Expression'
+        : normalized.bodyPosture === 'tense'
+          ? 'Tense Posture'
+          : 'Urgent/Concern Expression'
+    );
+  } else if (normalized.isAffirmative && !normalized.isNegated) {
+    notes.push(
+      normalized.headMovement === 'nodding' ? 'Head Nod: Affirmative' : 'Affirmative Expression'
+    );
+  }
+
+  if (normalized.bodyPosture === 'slumped') {
+    notes.push('Posture: Slumped');
+  } else if (normalized.bodyPosture === 'leaning_forward') {
+    notes.push('Posture: Leaning Forward');
+  }
+
+  return {
+    ...result,
+    suggestedSentence: en,
+    translations: {
+      en,
+      te,
+      hi,
+    },
+    ruleApplied: notes.length > 0 ? `${result.ruleApplied} • ${notes.join(' • ')}` : result.ruleApplied,
+    nonManualGrammar: normalized,
+  };
+}
+
+export function buildSentenceFromTokens(
+  rawTokens: string[],
+  nonManual?: Partial<NonManualGrammarContext>
+): SentenceConstructionResult {
   const tokens = rawTokens.map((t) => t.trim().toUpperCase()).filter(Boolean);
 
   if (tokens.length === 0) {
@@ -316,6 +500,17 @@ export function buildSentenceFromTokens(rawTokens: string[]): SentenceConstructi
       translations: { en: '', te: '', hi: '' },
       ruleApplied: 'No ISL signs recognized yet',
       usedLlmRefinement: false,
+      nonManualGrammar: nonManual
+        ? {
+            expression: nonManual.expression ?? 'neutral',
+            headMovement: nonManual.headMovement ?? 'steady',
+            bodyPosture: nonManual.bodyPosture ?? 'upright',
+            isQuestion: Boolean(nonManual.isQuestion),
+            isNegated: Boolean(nonManual.isNegated),
+            isAffirmative: Boolean(nonManual.isAffirmative),
+            isUrgent: Boolean(nonManual.isUrgent),
+          }
+        : undefined,
     };
   }
 
@@ -326,18 +521,21 @@ export function buildSentenceFromTokens(rawTokens: string[]): SentenceConstructi
   );
 
   if (exactMatch) {
-    return {
-      tokens,
-      suggestedSentence: exactMatch.en,
-      alternatives: exactMatch.alternatives,
-      translations: {
-        en: exactMatch.en,
-        te: exactMatch.te,
-        hi: exactMatch.hi,
+    return applyNonManualGrammar(
+      {
+        tokens,
+        suggestedSentence: exactMatch.en,
+        alternatives: exactMatch.alternatives,
+        translations: {
+          en: exactMatch.en,
+          te: exactMatch.te,
+          hi: exactMatch.hi,
+        },
+        ruleApplied: exactMatch.name,
+        usedLlmRefinement: false,
       },
-      ruleApplied: exactMatch.name,
-      usedLlmRefinement: false,
-    };
+      nonManual
+    );
   }
 
   // Heuristic ISL Topic-Comment / SOV / WH-final -> English SVO
@@ -346,8 +544,8 @@ export function buildSentenceFromTokens(rawTokens: string[]): SentenceConstructi
   const enWords = [...collapsedTokens];
   const hasSubjectI = enWords[0] === 'I';
   const lastToken = enWords[enWords.length - 1];
-  const isVerbLast = ['WANT', 'NEED', 'LEARN'].includes(lastToken);
-  const isWhLast = ['WHAT', 'WHERE', 'HOW'].includes(lastToken);
+  const isVerbLast = ['WANT', 'NEED', 'LEARN', 'READ', 'WRITE', 'BUY', 'GIVE', 'TAKE', 'OPEN', 'CLOSE'].includes(lastToken);
+  const isWhLast = ['WHAT', 'WHERE', 'HOW', 'WHY', 'WHEN', 'HOW_MANY'].includes(lastToken);
 
   let suggestedEn = '';
   let ruleApplied = isFingerspelled
@@ -378,20 +576,23 @@ export function buildSentenceFromTokens(rawTokens: string[]): SentenceConstructi
   const teJoined = collapsedTokens.map((t) => lookupTokenMeaning(t, 'te')).join(' ');
   const hiJoined = collapsedTokens.map((t) => lookupTokenMeaning(t, 'hi')).join(' ');
 
-  return {
-    tokens,
-    suggestedSentence: suggestedEn,
-    alternatives: [
-      collapsedTokens.map((t) => lookupTokenMeaning(t, 'en')).join(' '),
-    ],
-    translations: {
-      en: suggestedEn,
-      te: teJoined,
-      hi: hiJoined,
+  return applyNonManualGrammar(
+    {
+      tokens,
+      suggestedSentence: suggestedEn,
+      alternatives: [
+        collapsedTokens.map((t) => lookupTokenMeaning(t, 'en')).join(' '),
+      ],
+      translations: {
+        en: suggestedEn,
+        te: teJoined,
+        hi: hiJoined,
+      },
+      ruleApplied,
+      usedLlmRefinement: false,
     },
-    ruleApplied,
-    usedLlmRefinement: false,
-  };
+    nonManual
+  );
 }
 
 export async function refineSentenceWithBackend(
@@ -423,19 +624,73 @@ export async function refineSentenceWithBackend(
   }
 }
 
+export function detectScriptLanguage(text: string): SupportedLanguage | null {
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te';
+  if (/[\u0900-\u097F]/.test(text)) return 'hi';
+  return null;
+}
+
+function normalizePhraseForLookup(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[?.!,।|]+$/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+export function lookupRuleTranslationToEnglish(
+  text: string,
+  sourceLanguage?: SupportedLanguage
+): string | null {
+  const normalized = normalizePhraseForLookup(text);
+  if (!normalized) return null;
+  const detected = detectScriptLanguage(text);
+  const langs: Array<'te' | 'hi'> =
+    sourceLanguage === 'te' || detected === 'te'
+      ? ['te']
+      : sourceLanguage === 'hi' || detected === 'hi'
+        ? ['hi']
+        : ['te', 'hi'];
+
+  for (const rule of DETERMINISTIC_RULES) {
+    for (const l of langs) {
+      if (normalizePhraseForLookup(rule[l]) === normalized) {
+        return rule.en;
+      }
+    }
+  }
+  return null;
+}
+
 export async function translateWithBackend(
   text: string,
   targetLanguage: SupportedLanguage,
-  apiBaseUrl: string
+  apiBaseUrl: string,
+  sourceLanguage?: SupportedLanguage
 ): Promise<{ translatedText: string; usedLlm: boolean }> {
-  if (!text.trim() || targetLanguage === 'en') {
+  const trimmed = text.trim();
+  if (!trimmed) {
     return { translatedText: text, usedLlm: false };
   }
+  const detected = detectScriptLanguage(trimmed);
+  const effectiveSource = sourceLanguage ?? detected ?? undefined;
+
+  if (targetLanguage === 'en' && (!effectiveSource || effectiveSource === 'en') && !detected) {
+    return { translatedText: text, usedLlm: false };
+  }
+  if (effectiveSource && effectiveSource === targetLanguage) {
+    return { translatedText: text, usedLlm: false };
+  }
+
   try {
     const response = await fetch(`${apiBaseUrl}/api/translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, target_language: targetLanguage }),
+      body: JSON.stringify({
+        text: trimmed,
+        target_language: targetLanguage,
+        ...(effectiveSource ? { source_language: effectiveSource } : {}),
+      }),
     });
     if (!response.ok) {
       return { translatedText: text, usedLlm: false };

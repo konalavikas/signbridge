@@ -57,3 +57,52 @@ def test_tts_streams_telugu_audio(monkeypatch):
     assert resp.status_code == 200
     assert resp.headers["content-type"].startswith("audio/mpeg")
     assert resp.content == b"ID3-fake-mp3"
+
+
+def test_translate_telugu_and_hindi_to_english_via_gemini(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    async def fake_generate(prompt: str, api_key: str):
+        assert api_key == "test-key"
+        if "Telugu" in prompt:
+            return ("I need water.", "gemini-test"), None
+        return ("How are you doing?", "gemini-test"), None
+
+    monkeypatch.setattr("app.services.sentence_refiner._generate_with_gemini", fake_generate)
+
+    resp_te = client.post(
+        "/api/translate",
+        json={"text": "నాకు నీళ్ళు కావాలి", "target_language": "en", "source_language": "te"},
+    )
+    assert resp_te.status_code == 200
+    assert resp_te.json()["translated_text"] == "I need water."
+    assert resp_te.json()["used_llm"] is True
+
+    resp_hi = client.post(
+        "/api/translate",
+        json={"text": "आप कैसे हैं?", "target_language": "en"},
+    )
+    assert resp_hi.status_code == 200
+    assert resp_hi.json()["translated_text"] == "How are you doing?"
+    assert resp_hi.json()["used_llm"] is True
+
+
+def test_translate_telugu_to_english_falls_back_to_gtx_without_gemini(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    async def fake_gtx(text: str, source_language: str, target_language: str):
+        assert source_language == "te"
+        assert target_language == "en"
+        assert "సహాయం" in text
+        return "Please help me."
+
+    monkeypatch.setattr("app.services.sentence_refiner._translate_with_gtx", fake_gtx)
+
+    resp = client.post(
+        "/api/translate",
+        json={"text": "దయచేసి సహాయం చేయండి", "target_language": "en", "source_language": "te"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["translated_text"] == "Please help me."
+    assert data["used_llm"] is False

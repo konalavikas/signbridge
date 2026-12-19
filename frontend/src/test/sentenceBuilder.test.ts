@@ -53,4 +53,28 @@ describe('sentenceBuilder', () => {
     const morning = buildSentenceFromTokens(['GOOD', 'MORNING']);
     expect(morning.suggestedSentence).toBe('Good morning!');
   });
+
+  it('incorporates facial expression, head movement, and body posture into sentence grammar', () => {
+    const q = buildSentenceFromTokens(['I', 'WATER', 'WANT'], {
+      expression: 'question',
+      isQuestion: true,
+    });
+    expect(q.suggestedSentence).toBe('Do I want some water?');
+    expect(q.ruleApplied).toContain('Question Brows');
+
+    const neg = buildSentenceFromTokens(['I', 'WATER', 'WANT'], {
+      headMovement: 'shaking',
+      isNegated: true,
+    });
+    expect(neg.suggestedSentence).toBe('I do not want some water.');
+    expect(neg.ruleApplied).toContain('Head Shake: Negation');
+
+    const urgent = buildSentenceFromTokens(['I', 'TIRED'], {
+      expression: 'concern',
+      bodyPosture: 'slumped',
+      isUrgent: true,
+    });
+    expect(urgent.suggestedSentence).toBe('I am tired!');
+    expect(urgent.ruleApplied).toContain('Posture: Slumped');
+  });
 });

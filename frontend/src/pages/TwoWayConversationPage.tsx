@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
   ExternalLink,
   FolderOpen,
+  Languages,
   Mic,
   MicOff,
   Send,
@@ -18,7 +20,10 @@ import { useConversationStore } from '../stores/useConversationStore';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { recognitionPipeline } from '../services/ai/signClassifier';
 import { indexedDbService } from '../services/indexedDbService';
-import { translateTextToIsl } from '../services/reverseTranslator';
+import {
+  translateSpeechOrTextToIsl,
+} from '../services/reverseTranslator';
+import { detectScriptLanguage } from '../services/sentenceBuilder';
 import { speechService } from '../services/speechService';
 import { ISL_DICTIONARY } from '../data/islDictionary';
 import {
@@ -26,8 +31,59 @@ import {
   getIslDriveFoldersForText,
   type IslDriveFolderEntry,
 } from '../data/islDriveLibrary';
-import type { FrameLandmarks, SignDictionaryEntry } from '../types/sign';
+import type { FrameLandmarks, SignDictionaryEntry, SupportedLanguage } from '../types/sign';
 import { useT } from '../i18n/translations';
+
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  continuous?: boolean;
+  onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onerror: (ev: { error: string }) => void;
+  onend: () => void;
+  start: () => void;
+  stop: () => void;
+}
+
+const SPEECH_LANG_OPTIONS: Array<{
+  code: SupportedLanguage;
+  label: string;
+  locale: string;
+}> = [
+  { code: 'en', label: 'English', locale: 'en-IN' },
+  { code: 'te', label: 'తెలుగు', locale: 'te-IN' },
+  { code: 'hi', label: 'हिन्दी', locale: 'hi-IN' },
+];
+
+const QUICK_PHRASES_BY_LANG: Record<SupportedLanguage, string[]> = {
+  en: [
+    'How are you doing?',
+    'I am fine, thank you',
+    'Good morning, please come',
+    'What are you doing?',
+    'Tea or water please',
+  ],
+  te: [
+    'మీరు ఎలా ఉన్నారు?',
+    'నేను బాగున్నాను, ధన్యవాదాలు',
+    'శుభోదయం, దయచేసి రండి',
+    'నాకు నీళ్ళు కావాలి',
+    'నాకు సహాయం కావాలి',
+  ],
+  hi: [
+    'आप कैसे हैं?',
+    'मैं ठीक हूँ, धन्यवाद',
+    'सुप्रभात, कृपया आइए',
+    'मुझे पानी चाहिए',
+    'मुझे मदद चाहिए',
+  ],
+};
+
+const PLACEHOLDER_BY_LANG: Record<SupportedLanguage, string> = {
+  en: "Speak or type in English (e.g., 'How are you doing?', 'Good morning, tea please')",
+  te: "Speak or type in Telugu — auto-translated to English & ISL signs (e.g., 'మీరు ఎలా ఉన్నారు?', 'నాకు నీళ్ళు కావాలి')",
+  hi: "Speak or type in Hindi — auto-translated to English & ISL signs (e.g., 'आप कैसे हैं?', 'मुझे पानी चाहिए')",
+};
 
 export const TwoWayConversationPage: React.FC = () => {
   const { t } = useT();
@@ -38,10 +94,16 @@ export const TwoWayConversationPage: React.FC = () => {
     speech,
     recognition: recSettings,
     privacy,
+    isOnline,
     updatePrivacy,
   } = useSettingsStore();
 
   const [hearingInput, setHearingInput] = useState('');
+  const [speechInputLang, setSpeechInputLang] = useState<SupportedLanguage>(speech.language);
+  const [autoConvertVoice, setAutoConvertVoice] = useState(true);
+  const [isTranslatingReply, setIsTranslatingReply] = useState(false);
+  const [lastHearingOriginal, setLastHearingOriginal] = useState('');
+  const [lastHearingSourceLang, setLastHearingSourceLang] = useState<SupportedLanguage>('en');
   const [lastHearingReply, setLastHearingReply] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
@@ -49,6 +111,25 @@ export const TwoWayConversationPage: React.FC = () => {
   const [activeUnsupported, setActiveUnsupported] = useState<string[]>([]);
   const [recognitionMode, setRecognitionMode] = useState<'words' | 'isl-alphabets' | 'isl-numbers'>('words');
   const [previewIslFolder, setPreviewIslFolder] = useState<IslDriveFolderEntry | null>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const autoConvertVoiceRef = useRef(autoConvertVoice);
+  const hearingInputRef = useRef(hearingInput);
+  autoConvertVoiceRef.current = autoConvertVoice;
+  hearingInputRef.current = hearingInput;
+
+  useEffect(() => {
+    setSpeechInputLang(speech.language);
+  }, [speech.language]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore cleanup stop errors
+      }
+    };
+  }, []);
 
   useEffect(() => {
     recognitionPipeline.init('isl');
@@ -116,27 +197,62 @@ export const TwoWayConversationPage: React.FC = () => {
     clearSentence();
   };
 
+  const processHearingReply = useCallback(
+    async (rawText: string, preferredLang: SupportedLanguage) => {
+      const text = rawText.trim();
+      if (!text) return;
+
+      setIsTranslatingReply(true);
+      try {
+        const result = await translateSpeechOrTextToIsl(text, preferredLang, {
+          isOnline,
+        });
+
+        setLastHearingOriginal(result.originalText);
+        setLastHearingSourceLang(result.sourceLanguage);
+        setLastHearingReply(result.englishText);
+        setActiveReplaySigns(result.reverse.matchedSigns);
+        setActiveUnsupported(result.reverse.unsupportedTokens);
+
+        const translatedText = {
+          en: result.englishText,
+          te: result.sourceLanguage === 'te' ? result.originalText : result.englishText,
+          hi: result.sourceLanguage === 'hi' ? result.originalText : result.englishText,
+        };
+
+        await addMessage({
+          sender: 'hearing_speaker',
+          originalText: result.englishText,
+          translatedText,
+          selectedLanguage: result.sourceLanguage,
+          matchedSignIds: result.reverse.matchedSigns.map((s) => s.id),
+          unsupportedTokens: result.reverse.unsupportedTokens,
+          confirmed: true,
+        });
+        setHearingInput('');
+      } finally {
+        setIsTranslatingReply(false);
+      }
+    },
+    [addMessage, isOnline]
+  );
+
   const handleHearingSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    const text = hearingInput.trim();
-    if (!text) return;
+    await processHearingReply(hearingInput, speechInputLang);
+  };
 
-    const reverse = translateTextToIsl(text);
-    setLastHearingReply(text);
-    setActiveReplaySigns(reverse.matchedSigns);
-    setActiveUnsupported(reverse.unsupportedTokens);
-
-    const translatedText = { en: text, te: text, hi: text };
-    await addMessage({
-      sender: 'hearing_speaker',
-      originalText: text,
-      translatedText,
-      selectedLanguage: speech.language,
-      matchedSignIds: reverse.matchedSigns.map((s) => s.id),
-      unsupportedTokens: reverse.unsupportedTokens,
-      confirmed: true,
-    });
-    setHearingInput('');
+  const handleSpeechLangChange = (nextLang: SupportedLanguage) => {
+    setSpeechInputLang(nextLang);
+    setMicError(null);
+    if (isListening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      setIsListening(false);
+    }
   };
 
   const toggleSpeechToText = () => {
@@ -147,37 +263,41 @@ export const TwoWayConversationPage: React.FC = () => {
     }
 
     if (isListening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore stop errors
+      }
       setIsListening(false);
       return;
     }
 
     try {
-      const SpeechRec =
-        (window as unknown as Record<string, new () => {
-          lang: string;
-          interimResults: boolean;
-          onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-          onerror: (ev: { error: string }) => void;
-          onend: () => void;
-          start: () => void;
-        }>).SpeechRecognition ||
-        (window as unknown as Record<string, new () => {
-          lang: string;
-          interimResults: boolean;
-          onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-          onerror: (ev: { error: string }) => void;
-          onend: () => void;
-          start: () => void;
-        }>).webkitSpeechRecognition;
+      const win = window as unknown as Record<string, new () => BrowserSpeechRecognition>;
+      const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
 
+      const activeLang = speechInputLang;
       const rec = new SpeechRec();
-      rec.lang = speech.language === 'te' ? 'te-IN' : speech.language === 'hi' ? 'hi-IN' : 'en-IN';
+      rec.lang =
+        SPEECH_LANG_OPTIONS.find((opt) => opt.code === activeLang)?.locale || 'en-IN';
       rec.interimResults = false;
       updatePrivacy({ micConsentGranted: true });
+      recognitionRef.current = rec;
 
       rec.onresult = (event) => {
-        const transcript = event.results[0]?.[0]?.transcript || '';
-        setHearingInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        const lastIdx = Math.max(0, event.results.length - 1);
+        const transcript = (event.results[lastIdx]?.[0]?.transcript || '').trim();
+        if (!transcript) return;
+        const effectiveLang = detectScriptLanguage(transcript) ?? activeLang;
+
+        if (autoConvertVoiceRef.current) {
+          const existing = hearingInputRef.current.trim();
+          const combined = existing ? `${existing} ${transcript}` : transcript;
+          setHearingInput(combined);
+          void processHearingReply(combined, effectiveLang);
+        } else {
+          setHearingInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        }
       };
       rec.onerror = (ev) => {
         setMicError(
@@ -187,7 +307,10 @@ export const TwoWayConversationPage: React.FC = () => {
         );
         setIsListening(false);
       };
-      rec.onend = () => setIsListening(false);
+      rec.onend = () => {
+        recognitionRef.current = null;
+        setIsListening(false);
+      };
 
       setIsListening(true);
       rec.start();
@@ -293,14 +416,20 @@ export const TwoWayConversationPage: React.FC = () => {
             onSubmit={handleHearingSend}
             className="glass-card rounded-2xl p-5 space-y-4"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <h2 className="font-semibold text-base text-[var(--text-primary)]">{t.conversation.speakOrType}</h2>
-                {isListening && <VoiceWaveform active label={t.conversation.listening} />}
+                {isListening && (
+                  <VoiceWaveform
+                    active
+                    label={`${t.conversation.listening} (${speechInputLang.toUpperCase()})`}
+                  />
+                )}
               </div>
               <button
                 type="button"
                 onClick={toggleSpeechToText}
+                aria-label={`Toggle Speech Mode (${speechInputLang.toUpperCase()})`}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
                   isListening
                     ? 'bg-rose-600 text-white animate-pulse'
@@ -310,6 +439,41 @@ export const TwoWayConversationPage: React.FC = () => {
                 {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-[var(--accent-primary)]" />}
                 <span>{isListening ? t.conversation.listening : t.conversation.useMic}</span>
               </button>
+            </div>
+
+            {/* Speech Mode Language Selector (EN / TE / HI -> English -> ISL) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/70 px-3 py-2">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Speech input language">
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)] mr-1">
+                  <Languages className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <span>Speak in:</span>
+                </span>
+                {SPEECH_LANG_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => handleSpeechLangChange(opt.code)}
+                    aria-pressed={speechInputLang === opt.code}
+                    aria-label={`Speak in ${opt.label}`}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                      speechInputLang === opt.code
+                        ? 'btn-gold-primary'
+                        : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoConvertVoice}
+                  onChange={(e) => setAutoConvertVoice(e.target.checked)}
+                />
+                <span>Auto-translate &amp; sign voice</span>
+              </label>
             </div>
 
             {micError && (
@@ -322,7 +486,7 @@ export const TwoWayConversationPage: React.FC = () => {
               rows={3}
               value={hearingInput}
               onChange={(e) => setHearingInput(e.target.value)}
-              placeholder="Type or dictate an ISL message (e.g., 'How are you doing?', 'Good morning, tea please')"
+              placeholder={PLACEHOLDER_BY_LANG[speechInputLang]}
               aria-label="Hearing person reply message"
               className="w-full rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70"
             />
@@ -331,13 +495,7 @@ export const TwoWayConversationPage: React.FC = () => {
               <span className="text-[11px] font-semibold text-[var(--text-secondary)] mr-1">
                 {t.conversation.quickPhrases}
               </span>
-              {[
-                'How are you doing?',
-                'I am fine, thank you',
-                'Good morning, please come',
-                'What are you doing?',
-                'Tea or water please',
-              ].map((phrase) => (
+              {QUICK_PHRASES_BY_LANG[speechInputLang].map((phrase) => (
                 <button
                   key={phrase}
                   type="button"
@@ -349,15 +507,57 @@ export const TwoWayConversationPage: React.FC = () => {
               ))}
             </div>
 
-            <button
-              type="submit"
-              disabled={!hearingInput.trim()}
-              className="btn-gold-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl disabled:opacity-40 text-xs font-semibold"
-            >
-              <Send className="w-4 h-4" />
-              <span>{t.conversation.sendBtn}</span>
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="submit"
+                disabled={!hearingInput.trim() || isTranslatingReply}
+                className="btn-gold-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl disabled:opacity-40 text-xs font-semibold"
+              >
+                <Send className="w-4 h-4" />
+                <span>{isTranslatingReply ? 'Translating to English & ISL...' : t.conversation.sendBtn}</span>
+              </button>
+              {speechInputLang !== 'en' && (
+                <span className="text-[11px] text-[var(--text-secondary)]">
+                  {speechInputLang === 'te' ? 'తెలుగు' : 'हिन्दी'} → English → ISL Signs
+                </span>
+              )}
+            </div>
           </form>
+
+          {lastHearingReply && (
+            <div
+              role="status"
+              className="glass-card rounded-2xl p-4 space-y-2 border border-emerald-500/35"
+            >
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+                <span>
+                  {lastHearingSourceLang !== 'en'
+                    ? `Translated (${lastHearingSourceLang.toUpperCase()} → English → ISL)`
+                    : 'English → ISL Sign Conversion'}
+                </span>
+              </div>
+              {lastHearingSourceLang !== 'en' && lastHearingOriginal && (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  <strong className="text-[var(--text-primary)]">
+                    Spoken ({lastHearingSourceLang.toUpperCase()}):
+                  </strong>{' '}
+                  {lastHearingOriginal}
+                </p>
+              )}
+              <p className="text-sm text-[var(--text-primary)] font-semibold flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-semibold text-emerald-400">English:</span>
+                <span>{lastHearingReply}</span>
+                {activeReplaySigns.length > 0 && (
+                  <>
+                    <ArrowRight className="w-3.5 h-3.5 text-[var(--accent-primary)] inline" />
+                    <span className="font-mono text-xs text-[var(--accent-primary)]">
+                      {activeReplaySigns.map((s) => s.gloss).join(' + ')}
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+          )}
 
           {activeIslFolders.length > 0 && (
             <div className="glass-card rounded-2xl p-4 space-y-2.5">
@@ -497,6 +697,10 @@ export const TwoWayConversationPage: React.FC = () => {
                         const matched = ISL_DICTIONARY.filter((s) =>
                           msg.matchedSignIds?.includes(s.id)
                         );
+                        setLastHearingOriginal(
+                          msg.translatedText[msg.selectedLanguage] || msg.originalText
+                        );
+                        setLastHearingSourceLang(msg.selectedLanguage);
                         setLastHearingReply(msg.originalText);
                         setActiveReplaySigns(matched);
                         setActiveUnsupported(msg.unsupportedTokens || []);

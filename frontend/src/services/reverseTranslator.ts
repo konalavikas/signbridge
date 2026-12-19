@@ -1,11 +1,27 @@
 import { ISL_DICTIONARY } from '../data/islDictionary';
-import type { SignDictionaryEntry } from '../types/sign';
+import { DEFAULT_EMERGENCY_PHRASES } from '../data/emergencyPhrases';
+import type { SignDictionaryEntry, SupportedLanguage } from '../types/sign';
+import {
+  detectScriptLanguage,
+  lookupRuleTranslationToEnglish,
+  translateWithBackend,
+} from './sentenceBuilder';
+import { getApiBaseUrl } from './apiConfig';
 
 export interface ReverseTranslationResult {
   originalText: string;
   matchedSigns: SignDictionaryEntry[];
   unsupportedTokens: string[];
   islGlossSequence: string[];
+}
+
+export interface MultilingualIslTranslation {
+  originalText: string;
+  sourceLanguage: SupportedLanguage;
+  englishText: string;
+  wasTranslatedToEnglish: boolean;
+  usedBackend: boolean;
+  reverse: ReverseTranslationResult;
 }
 
 const STOP_WORDS = new Set([
@@ -40,9 +56,10 @@ const SYNONYM_TO_GLOSS: Record<string, string> = {
   my: 'I',
   mine: 'I',
   myself: 'I',
-  we: 'I',
-  us: 'I',
-  our: 'I',
+  we: 'WE',
+  us: 'WE',
+  our: 'WE',
+  ours: 'WE',
   you: 'YOU',
   your: 'YOU',
   yours: 'YOU',
@@ -166,17 +183,34 @@ const SYNONYM_TO_GLOSS: Record<string, string> = {
   here: 'HERE',
   today: 'TODAY',
   now: 'TODAY',
+  tomorrow: 'TOMORROW',
+  yesterday: 'YESTERDAY',
+  night: 'NIGHT',
+  tonight: 'NIGHT',
+  late: 'LATE',
+  delayed: 'LATE',
   time: 'TIME',
-  when: 'TIME',
+  when: 'WHEN',
   soon: 'TIME',
   later: 'TIME',
   hour: 'TIME',
+  why: 'WHY',
   home: 'HOME',
   house: 'HOME',
   room: 'HOME',
   friend: 'FRIEND',
   friends: 'FRIEND',
   buddy: 'FRIEND',
+  brother: 'BROTHER',
+  brothers: 'BROTHER',
+  bro: 'BROTHER',
+  sister: 'SISTER',
+  sisters: 'SISTER',
+  sis: 'SISTER',
+  people: 'PEOPLE',
+  everyone: 'PEOPLE',
+  crowd: 'PEOPLE',
+  person: 'PEOPLE',
   mother: 'MOTHER',
   mom: 'MOTHER',
   mama: 'MOTHER',
@@ -186,13 +220,86 @@ const SYNONYM_TO_GLOSS: Record<string, string> = {
   kid: 'CHILD',
   kids: 'CHILD',
   baby: 'CHILD',
+  babies: 'CHILD',
   close: 'CLOSE',
   near: 'CLOSE',
   shut: 'CLOSE',
+  open: 'OPEN',
+  opens: 'OPEN',
+  opening: 'OPEN',
+  big: 'BIG',
+  large: 'BIG',
+  huge: 'BIG',
+  small: 'SMALL',
+  little: 'SMALL',
+  tiny: 'SMALL',
+  hot: 'HOT',
+  warm: 'HOT',
   cold: 'COLD',
   chilly: 'COLD',
   fever: 'COLD',
   sick: 'COLD',
+  stand: 'STAND',
+  standing: 'STAND',
+  run: 'RUN',
+  runs: 'RUN',
+  running: 'RUN',
+  jog: 'RUN',
+  jogging: 'RUN',
+  listen: 'LISTEN',
+  listening: 'LISTEN',
+  hear: 'LISTEN',
+  hearing: 'LISTEN',
+  see: 'SEE',
+  sees: 'SEE',
+  seeing: 'SEE',
+  look: 'SEE',
+  looking: 'SEE',
+  speak: 'SPEAK',
+  speaks: 'SPEAK',
+  speaking: 'SPEAK',
+  talk: 'SPEAK',
+  talking: 'SPEAK',
+  say: 'SPEAK',
+  give: 'GIVE',
+  gives: 'GIVE',
+  giving: 'GIVE',
+  offer: 'GIVE',
+  take: 'TAKE',
+  takes: 'TAKE',
+  taking: 'TAKE',
+  grab: 'TAKE',
+  fruit: 'FRUIT',
+  fruits: 'FRUIT',
+  buy: 'BUY',
+  buys: 'BUY',
+  buying: 'BUY',
+  purchase: 'BUY',
+  clothes: 'CLOTHES',
+  cloth: 'CLOTHES',
+  shirt: 'CLOTHES',
+  dress: 'CLOTHES',
+  train: 'TRAIN',
+  trains: 'TRAIN',
+  metro: 'TRAIN',
+  railway: 'TRAIN',
+  airplane: 'AIRPLANE',
+  aeroplane: 'AIRPLANE',
+  plane: 'AIRPLANE',
+  flight: 'AIRPLANE',
+  road: 'ROAD',
+  roads: 'ROAD',
+  way: 'ROAD',
+  street: 'ROAD',
+  path: 'ROAD',
+  left: 'LEFT',
+  right: 'RIGHT',
+  tired: 'TIRED',
+  exhausted: 'TIRED',
+  sleepyhead: 'TIRED',
+  angry: 'ANGRY',
+  mad: 'ANGRY',
+  furious: 'ANGRY',
   india: 'INDIA',
   indian: 'INDIA',
   bathroom: 'BATHROOM',
@@ -205,8 +312,9 @@ const SYNONYM_TO_GLOSS: Record<string, string> = {
   class: 'SCHOOL',
   book: 'BOOK',
   books: 'BOOK',
-  read: 'BOOK',
-  reading: 'BOOK',
+  read: 'READ',
+  reads: 'READ',
+  reading: 'READ',
   learn: 'LEARN',
   learning: 'LEARN',
   study: 'LEARN',
@@ -232,7 +340,6 @@ const SYNONYM_TO_GLOSS: Record<string, string> = {
   questions: 'QUESTION',
   ask: 'QUESTION',
   asking: 'QUESTION',
-  why: 'QUESTION',
   who: 'QUESTION',
   student: 'STUDENT',
   students: 'STUDENT',
@@ -356,6 +463,625 @@ const SYNONYM_TO_GLOSS: Record<string, string> = {
   ten: '10',
 };
 
+function normalizePhraseKey(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[?.!,।|]+$/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+const CONVERSATIONAL_PHRASES_TO_EN: Record<string, string> = {
+  // Telugu common spoken phrases
+  'మీరు ఎలా ఉన్నారు': 'How are you doing?',
+  'ఎలా ఉన్నారు': 'How are you?',
+  'నేను బాగున్నాను': 'I am fine.',
+  'నేను బాగున్నాను ధన్యవాదాలు': 'I am fine, thank you',
+  'ధన్యవాదాలు': 'Thank you.',
+  'నమస్కారం': 'Hello',
+  'శుభోదయం': 'Good morning',
+  'శుభోదయం దయచేసి రండి': 'Good morning, please come',
+  'శుభ రాత్రి': 'Good night',
+  'దయచేసి రండి': 'Please come',
+  'టీ లేదా నీళ్ళు ఇవ్వండి': 'Tea or water please',
+  'దయచేసి నీళ్ళు ఇవ్వండి': 'Please give me water.',
+  'నాకు నీళ్ళు కావాలి': 'I need water.',
+  'నాకు మంచి నీళ్ళు కావాలి': 'I need water.',
+  'నాకు భోజనం కావాలి': 'I want some food.',
+  'నాకు ఆకలిగా ఉంది': 'I am hungry.',
+  'నాకు సహాయం కావాలి': 'I need help.',
+  'దయచేసి సహాయం చేయండి': 'Please help me.',
+  'మీ పేరు ఏమిటి': 'What is your name?',
+  'మీరు ఏం చేస్తున్నారు': 'What are you doing?',
+  'నేను ఇంటికి వెళ్తున్నాను': 'I am going home.',
+  'ఆసుపత్రి ఎక్కడ ఉంది': 'Where is the hospital?',
+  'బాత్రూమ్ ఎక్కడ ఉంది': 'Where is the bathroom?',
+  'క్షమించండి': 'Sorry',
+  // Hindi common spoken phrases
+  'आप कैसे हैं': 'How are you doing?',
+  'कैसे हैं': 'How are you?',
+  'मैं ठीक हूँ': 'I am fine.',
+  'मैं ठीक हूँ धन्यवाद': 'I am fine, thank you',
+  'मैं अच्छा हूँ': 'I am fine.',
+  'धन्यवाद': 'Thank you.',
+  'शुक्रिया': 'Thank you.',
+  'नमस्ते': 'Hello',
+  'सुप्रभात': 'Good morning',
+  'शुभ प्रभात': 'Good morning',
+  'सुप्रभात कृपया आइए': 'Good morning, please come',
+  'शुभ रात्रि': 'Good night',
+  'कृपया आइए': 'Please come',
+  'चाय या पानी दीजिए': 'Tea or water please',
+  'कृपया पानी दीजिए': 'Please give me water.',
+  'मुझे पानी चाहिए': 'I need water.',
+  'मुझे खाना चाहिए': 'I want some food.',
+  'मुझे भूख लगी है': 'I am hungry.',
+  'मुझे मदद चाहिए': 'I need help.',
+  'कृपया मदद करें': 'Please help me.',
+  'आपका नाम क्या है': 'What is your name?',
+  'आप क्या कर रहे हैं': 'What are you doing?',
+  'मैं घर जा रहा हूँ': 'I am going home.',
+  'मैं घर जा रही हूँ': 'I am going home.',
+  'अस्पताल कहाँ है': 'Where is the hospital?',
+  'शौचालय कहाँ है': 'Where is the bathroom?',
+  'माफ़ कीजिए': 'Sorry',
+  'क्षमा करें': 'Sorry',
+  // Romanized Telugu & Hindi quick phrases
+  'meeru ela unnaru': 'How are you doing?',
+  'nenu baagunnanu': 'I am fine.',
+  'naku neellu kavali': 'I need water.',
+  'naku sahayam kavali': 'I need help.',
+  'dhanyavadalu': 'Thank you.',
+  'namaskaram': 'Hello',
+  'aap kaise hain': 'How are you doing?',
+  'main theek hoon': 'I am fine.',
+  'mujhe paani chahiye': 'I need water.',
+  'mujhe madad chahiye': 'I need help.',
+  'kripya madad karein': 'Please help me.',
+  'dhanyawad': 'Thank you.',
+  'namaste': 'Hello',
+};
+
+const MULTI_WORD_TE_HI_TOKENS: Array<[string, string]> = [
+  ['ఎలా ఉన్నారు', 'how are you'],
+  ['ఏం చేస్తున్నారు', 'what are you doing'],
+  ['బాగున్నాను', 'i am fine'],
+  ['శుభ రాత్రి', 'good night'],
+  ['దయచేసి రండి', 'please come'],
+  ['ఎక్కడ ఉంది', 'where is'],
+  ['మంచి నీళ్ళు', 'water'],
+  ['కాల్ చేయండి', 'call'],
+  ['కళ్ళద్దాలు', 'glasses'],
+  ['కैसे हैं', 'how are you'],
+  ['क्या कर रहे हैं', 'what are you doing'],
+  ['ठीक हूँ', 'i am fine'],
+  ['शुभ रात्रि', 'good night'],
+  ['शुभ प्रभात', 'good morning'],
+  ['माफ़ कीजिए', 'sorry'],
+  ['कहाँ है', 'where is'],
+  ['ज़रूरत है', 'need'],
+  ['कॉल करें', 'call'],
+];
+
+const SINGLE_TE_HI_TOKENS: Record<string, string> = {
+  // Telugu words & inflections
+  'నమస్కారం': 'hello',
+  'హలో': 'hello',
+  'ధన్యవాదాలు': 'thank you',
+  'దయచేసి': 'please',
+  'క్షమించండి': 'sorry',
+  'నేను': 'i',
+  'నాకు': 'i',
+  'నా': 'my',
+  'మీరు': 'you',
+  'మీ': 'your',
+  'అవును': 'yes',
+  'కాదు': 'no',
+  'లేదు': 'no',
+  'వద్దు': 'no',
+  'కావాలి': 'want',
+  'అవసరం': 'need',
+  'నీళ్ళు': 'water',
+  'నీరు': 'water',
+  'మంచినీళ్ళు': 'water',
+  'భోజనం': 'food',
+  'ఆహారం': 'food',
+  'అన్నం': 'food',
+  'తిండి': 'food',
+  'టీ': 'tea',
+  'చాయ్': 'tea',
+  'కాఫీ': 'coffee',
+  'పాలు': 'milk',
+  'సహాయం': 'help',
+  'డాక్టర్': 'doctor',
+  'వైద్యుడు': 'doctor',
+  'ఆసుపత్రి': 'hospital',
+  'నొప్పి': 'pain',
+  'అత్యవసర': 'emergency',
+  'అత్యవసరం': 'emergency',
+  'మందులు': 'medicine',
+  'మందు': 'medicine',
+  'పేరు': 'name',
+  'ఏమిటి': 'what',
+  'ఏం': 'what',
+  'ఎక్కడ': 'where',
+  'ఎలా': 'how',
+  'ఎప్పుడు': 'when',
+  'బాత్రూమ్': 'bathroom',
+  'పాఠశాల': 'school',
+  'స్కూల్': 'school',
+  'పుస్తకం': 'book',
+  'నేర్చుకోండి': 'learn',
+  'తెలుసు': 'know',
+  'తెలియదు': 'not know',
+  'బస్సు': 'bus',
+  'కారు': 'car',
+  'ఆగండి': 'stop',
+  'మంచిది': 'good',
+  'మంచి': 'good',
+  'బాగుంది': 'good',
+  'చెడు': 'bad',
+  'శుభోదయం': 'good morning',
+  'ఉదయం': 'morning',
+  'సంతోషం': 'happy',
+  'రండి': 'come',
+  'వెళ్ళండి': 'go',
+  'వెళ్తున్నాను': 'go',
+  'వస్తున్నాను': 'come',
+  'ఆలస్యం': 'wait',
+  'వేచి': 'wait',
+  'ఇక్కడ': 'here',
+  'ఈరోజు': 'today',
+  'ఇప్పుడు': 'now',
+  'సమయం': 'time',
+  'ఇల్లు': 'home',
+  'ఇంటికి': 'home',
+  'స్నేహితుడు': 'friend',
+  'అమ్మ': 'mother',
+  'కుటుంబం': 'family',
+  'పిల్లలు': 'child',
+  'దగ్గర': 'near',
+  'చలి': 'cold',
+  'జ్వరం': 'fever',
+  'పని': 'work',
+  'రాయండి': 'write',
+  'ప్రశ్న': 'question',
+  'విద్యార్థి': 'student',
+  'ఉపాధ్యాయుడు': 'teacher',
+  'నడవండి': 'walk',
+  'నగరం': 'city',
+  'పోలీసు': 'police',
+  'పోలీసులు': 'police',
+  'ప్రమాదం': 'accident',
+  'మంట': 'fire',
+  'అగ్ని': 'fire',
+  'ఆకలి': 'hungry',
+  'ఆకలిగా': 'hungry',
+  'నిద్ర': 'sleep',
+  'ప్రేమ': 'love',
+  'పెన్ను': 'pen',
+  'పెన్సిల్': 'pencil',
+  'కాగితం': 'paper',
+  'బల్ల': 'table',
+  'టేబుల్': 'table',
+  'కుర్చీ': 'chair',
+  'బ్యాగ్': 'bag',
+  'బాటిల్': 'bottle',
+  'కప్పు': 'cup',
+  'ఫోన్': 'phone',
+  'గడియారం': 'clock',
+  'డబ్బు': 'money',
+  'లేదా': 'or',
+  'మరియు': 'and',
+  'ఇవ్వండి': 'please',
+  'చేయండి': 'do',
+  'చూపించండి': 'show',
+  'ఉంది': '',
+  'ఉన్నాయి': '',
+  'ఉన్నారు': '',
+
+  // Hindi words & inflections
+  'नमस्ते': 'hello',
+  'नमस्कार': 'hello',
+  'हलो': 'hello',
+  'धन्यवाद': 'thank you',
+  'शुक्रिया': 'thank you',
+  'कृपया': 'please',
+  'माफ़': 'sorry',
+  'क्षमा': 'sorry',
+  'मैं': 'i',
+  'मुझे': 'i',
+  'मेरा': 'my',
+  'मेरी': 'my',
+  'हम': 'we',
+  'आप': 'you',
+  'तुम': 'you',
+  'आपका': 'your',
+  'आपकी': 'your',
+  'हाँ': 'yes',
+  'जी': 'yes',
+  'नहीं': 'no',
+  'मत': 'no',
+  'चाहिए': 'want',
+  'चाहता': 'want',
+  'चाहती': 'want',
+  'ज़रूरत': 'need',
+  'आवश्यकता': 'need',
+  'पानी': 'water',
+  'जल': 'water',
+  'खाना': 'food',
+  'भोजन': 'food',
+  'चाय': 'tea',
+  'कॉफी': 'coffee',
+  'दूध': 'milk',
+  'मदद': 'help',
+  'सहायता': 'help',
+  'डॉक्टर': 'doctor',
+  'अस्पताल': 'hospital',
+  'दर्द': 'pain',
+  'आपातकाल': 'emergency',
+  'दवाई': 'medicine',
+  'दवा': 'medicine',
+  'गोली': 'tablet',
+  'नाम': 'name',
+  'क्या': 'what',
+  'कहाँ': 'where',
+  'कैसे': 'how',
+  'कब': 'when',
+  'शौचालय': 'bathroom',
+  'बाथरूम': 'bathroom',
+  'स्कूल': 'school',
+  'किताब': 'book',
+  'सीखना': 'learn',
+  'पता': 'know',
+  'जानना': 'know',
+  'बस': 'bus',
+  'कार': 'car',
+  'गाड़ी': 'car',
+  'रुको': 'stop',
+  'रुकिए': 'stop',
+  'अच्छा': 'good',
+  'बढ़िया': 'good',
+  'बुरा': 'bad',
+  'सुप्रभात': 'good morning',
+  'प्रभात': 'morning',
+  'सुबह': 'morning',
+  'खुश': 'happy',
+  'आओ': 'come',
+  'आइए': 'come',
+  'जाओ': 'go',
+  'जाइए': 'go',
+  'जा': 'go',
+  'इंतज़ार': 'wait',
+  'यहाँ': 'here',
+  'आज': 'today',
+  'अभी': 'now',
+  'समय': 'time',
+  'घर': 'home',
+  'दोस्त': 'friend',
+  'मित्र': 'friend',
+  'माँ': 'mother',
+  'माता': 'mother',
+  'परिवार': 'family',
+  'बच्चा': 'child',
+  'पास': 'near',
+  'बंद': 'close',
+  'ठंड': 'cold',
+  'सर्दी': 'cold',
+  'बुखार': 'fever',
+  'काम': 'work',
+  'लिखना': 'write',
+  'लिखो': 'write',
+  'सवाल': 'question',
+  'छात्र': 'student',
+  'शिक्षक': 'teacher',
+  'चलना': 'walk',
+  'शहर': 'city',
+  'पुलिस': 'police',
+  'दुर्घटना': 'accident',
+  'हादसा': 'accident',
+  'आग': 'fire',
+  'भूख': 'hungry',
+  'भूखा': 'hungry',
+  'नींद': 'sleep',
+  'सोना': 'sleep',
+  'प्यार': 'love',
+  'पेन': 'pen',
+  'कलम': 'pen',
+  'पेंसिल': 'pencil',
+  'कागज़': 'paper',
+  'मेज़': 'table',
+  'कुर्सी': 'chair',
+  'बैग': 'bag',
+  'बोतल': 'bottle',
+  'कप': 'cup',
+  'फ़ोन': 'phone',
+  'फोन': 'phone',
+  'घड़ी': 'clock',
+  'पैसा': 'money',
+  'रुपये': 'money',
+  'या': 'or',
+  'और': 'and',
+  'दीजिए': 'please',
+  'दो': 'give',
+  'करो': 'do',
+  'करें': 'do',
+  'रहा': '',
+  'रही': '',
+  'रहे': '',
+  'है': '',
+  'हैं': '',
+  'हूँ': '',
+  'हो': '',
+  'को': '',
+  'का': '',
+  'की': '',
+  'के': '',
+  'में': '',
+  'से': '',
+  'लिए': 'for',
+};
+
+const ROMANIZED_TE_HI_TO_EN: Record<string, string> = {
+  namaskaram: 'hello',
+  namaste: 'hello',
+  dhanyavadalu: 'thank you',
+  dhanyawad: 'thank you',
+  shukriya: 'thank you',
+  dayachesi: 'please',
+  kripya: 'please',
+  kshaminchandi: 'sorry',
+  maaf: 'sorry',
+  nenu: 'i',
+  naku: 'i',
+  meeru: 'you',
+  avunu: 'yes',
+  kadu: 'no',
+  ledu: 'no',
+  kavali: 'want',
+  avasaram: 'need',
+  neellu: 'water',
+  neeru: 'water',
+  bhojanam: 'food',
+  sahayam: 'help',
+  noppi: 'pain',
+  mandu: 'medicine',
+  mandulu: 'medicine',
+  peru: 'name',
+  emiti: 'what',
+  ekkada: 'where',
+  ela: 'how',
+  shubhodayam: 'good morning',
+  randi: 'come',
+  vellandi: 'go',
+  agandi: 'stop',
+  illu: 'home',
+  aakali: 'hungry',
+  nidra: 'sleep',
+  main: 'i',
+  mujhe: 'i',
+  aap: 'you',
+  aapka: 'your',
+  haan: 'yes',
+  nahi: 'no',
+  chahiye: 'want',
+  paani: 'water',
+  khana: 'food',
+  chai: 'tea',
+  doodh: 'milk',
+  madad: 'help',
+  dard: 'pain',
+  dawai: 'medicine',
+  aspatal: 'hospital',
+  naam: 'name',
+  kya: 'what',
+  kahan: 'where',
+  kaise: 'how',
+  theek: 'fine',
+  ghar: 'home',
+  suprabhat: 'good morning',
+  aaiye: 'come',
+  jaaiye: 'go',
+  rukiye: 'stop',
+  bhookh: 'hungry',
+  neend: 'sleep',
+  aag: 'fire',
+  durghatna: 'accident',
+  hain: '',
+  hoon: '',
+  hai: '',
+};
+
+const DICT_TOKEN_TO_EN: Record<string, string> = (() => {
+  const map: Record<string, string> = {};
+  for (const entry of ISL_DICTIONARY) {
+    const enPrimary = entry.meanings.en
+      .split('/')[0]
+      .replace(/^(Number|Letter)\s+/i, '')
+      .trim()
+      .toLowerCase();
+    for (const lang of ['te', 'hi'] as const) {
+      const raw = entry.meanings[lang];
+      for (const variant of raw.split('/')) {
+        const clean = variant.replace(/\(.*?\)/g, '').trim().toLowerCase();
+        if (clean && !map[clean]) {
+          map[clean] = enPrimary;
+        }
+      }
+    }
+  }
+  return map;
+})();
+
+export function findExactOfflineEnglishTranslation(
+  text: string,
+  sourceLanguage?: SupportedLanguage
+): string | null {
+  const ruleMatch = lookupRuleTranslationToEnglish(text, sourceLanguage);
+  if (ruleMatch) return ruleMatch;
+
+  const normalized = normalizePhraseKey(text);
+  if (!normalized) return null;
+
+  for (const phrase of DEFAULT_EMERGENCY_PHRASES) {
+    const langs: Array<'te' | 'hi'> =
+      sourceLanguage === 'te' ? ['te'] : sourceLanguage === 'hi' ? ['hi'] : ['te', 'hi'];
+    for (const l of langs) {
+      if (normalizePhraseKey(phrase.text[l]) === normalized) {
+        return phrase.text.en;
+      }
+    }
+  }
+
+  if (CONVERSATIONAL_PHRASES_TO_EN[normalized]) {
+    return CONVERSATIONAL_PHRASES_TO_EN[normalized];
+  }
+
+  return null;
+}
+
+export function translateToEnglishOffline(
+  text: string,
+  sourceLanguage?: SupportedLanguage
+): { englishText: string; translated: boolean } {
+  const trimmed = text.trim();
+  if (!trimmed) return { englishText: '', translated: false };
+
+  const detected = detectScriptLanguage(trimmed);
+  const effectiveLang = sourceLanguage ?? detected ?? 'en';
+
+  if (effectiveLang === 'en' && !detected) {
+    return { englishText: trimmed, translated: false };
+  }
+
+  const exact = findExactOfflineEnglishTranslation(trimmed, effectiveLang);
+  if (exact) {
+    return { englishText: exact, translated: true };
+  }
+
+  let working = trimmed.toLowerCase().replace(/[?.!,।|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  let translatedAny = false;
+
+  for (const [phrase, enPhrase] of MULTI_WORD_TE_HI_TOKENS) {
+    if (working.includes(phrase)) {
+      working = working.split(phrase).join(` ${enPhrase} `);
+      translatedAny = true;
+    }
+  }
+
+  const rawTokens = working.split(/\s+/).filter(Boolean);
+  const outTokens: string[] = [];
+
+  for (const tok of rawTokens) {
+    if (tok in SINGLE_TE_HI_TOKENS) {
+      const mapped = SINGLE_TE_HI_TOKENS[tok];
+      translatedAny = true;
+      if (mapped) outTokens.push(mapped);
+      continue;
+    }
+    if (tok in DICT_TOKEN_TO_EN) {
+      outTokens.push(DICT_TOKEN_TO_EN[tok]);
+      translatedAny = true;
+      continue;
+    }
+    if (effectiveLang !== 'en' && tok in ROMANIZED_TE_HI_TO_EN) {
+      const mapped = ROMANIZED_TE_HI_TO_EN[tok];
+      translatedAny = true;
+      if (mapped) outTokens.push(mapped);
+      continue;
+    }
+    outTokens.push(tok);
+  }
+
+  if (outTokens.length === 0) {
+    return { englishText: trimmed, translated: false };
+  }
+
+  const joined = outTokens.join(' ').replace(/\s+/g, ' ').trim();
+  const formatted =
+    joined.charAt(0).toUpperCase() + joined.slice(1).replace(/\bi\b/g, 'I');
+  const isQuestion =
+    trimmed.endsWith('?') || /\b(what|where|how|who|why|when)\b/i.test(formatted);
+  const finalEnglish = isQuestion && !formatted.endsWith('?') ? `${formatted}?` : formatted;
+
+  return { englishText: finalEnglish, translated: translatedAny };
+}
+
+export async function translateSpeechOrTextToIsl(
+  inputText: string,
+  preferredSourceLang: SupportedLanguage,
+  options?: { isOnline?: boolean; apiBaseUrl?: string }
+): Promise<MultilingualIslTranslation> {
+  const trimmed = inputText.trim();
+  const detected = detectScriptLanguage(trimmed);
+  const sourceLanguage: SupportedLanguage = detected ?? preferredSourceLang;
+
+  if (!trimmed) {
+    return {
+      originalText: inputText,
+      sourceLanguage,
+      englishText: '',
+      wasTranslatedToEnglish: false,
+      usedBackend: false,
+      reverse: translateTextToIsl(''),
+    };
+  }
+
+  if (sourceLanguage === 'en') {
+    return {
+      originalText: trimmed,
+      sourceLanguage: 'en',
+      englishText: trimmed,
+      wasTranslatedToEnglish: false,
+      usedBackend: false,
+      reverse: translateTextToIsl(trimmed),
+    };
+  }
+
+  // 1. Fast exact offline phrase match
+  const exactEnglish = findExactOfflineEnglishTranslation(trimmed, sourceLanguage);
+  if (exactEnglish) {
+    return {
+      originalText: trimmed,
+      sourceLanguage,
+      englishText: exactEnglish,
+      wasTranslatedToEnglish: true,
+      usedBackend: false,
+      reverse: translateTextToIsl(exactEnglish),
+    };
+  }
+
+  // 2. Backend translation (Gemini + GTX fallback) when online
+  let englishText = '';
+  let usedBackend = false;
+  const isOnline = options?.isOnline ?? true;
+
+  if (isOnline) {
+    const apiBase = options?.apiBaseUrl ?? getApiBaseUrl();
+    const backendRes = await translateWithBackend(trimmed, 'en', apiBase, sourceLanguage);
+    const candidate = backendRes.translatedText.trim();
+    if (candidate && !detectScriptLanguage(candidate) && candidate.toLowerCase() !== trimmed.toLowerCase()) {
+      englishText = candidate;
+      usedBackend = true;
+    }
+  }
+
+  // 3. Offline dictionary/phrase fallback if backend unreachable or returned untranslated text
+  if (!englishText) {
+    const offline = translateToEnglishOffline(trimmed, sourceLanguage);
+    englishText = offline.englishText;
+  }
+
+  return {
+    originalText: trimmed,
+    sourceLanguage,
+    englishText,
+    wasTranslatedToEnglish: true,
+    usedBackend,
+    reverse: translateTextToIsl(englishText),
+  };
+}
+
 function normalizeContractions(text: string): string {
   return text
     .toLowerCase()
@@ -367,12 +1093,16 @@ function normalizeContractions(text: string): string {
     .replace(/\b(don|doesn|didn|won|can|couldn|wouldn|shouldn|isn|aren|wasn|weren)['’]t\b/g, 'not')
     .replace(/['’](ll|ve|d|re)\b/g, '')
     .replace(/\blet['’]s\b/g, 'let')
-    .replace(/[^\w\s]/g, ' ')
+    .replace(/[^\w\u0C00-\u0C7F\u0900-\u097F\s]/g, ' ')
     .trim();
 }
 
 export function translateTextToIsl(inputText: string): ReverseTranslationResult {
-  const cleaned = normalizeContractions(inputText);
+  const detected = detectScriptLanguage(inputText);
+  const textForIsl = detected
+    ? translateToEnglishOffline(inputText, detected).englishText
+    : inputText;
+  const cleaned = normalizeContractions(textForIsl);
 
   if (!cleaned) {
     return {
@@ -414,6 +1144,12 @@ export function translateTextToIsl(inputText: string): ReverseTranslationResult 
       continue;
     }
 
+    if (word === 'how' && next === 'many') {
+      pushGloss('HOW_MANY');
+      i++;
+      continue;
+    }
+
     if (word === 'no' && next === 'problem') {
       pushGloss('FINE');
       i++;
@@ -439,7 +1175,7 @@ export function translateTextToIsl(inputText: string): ReverseTranslationResult 
   }
 
   // Reorder WH-question words to the end for authentic ISL WH-final syntax
-  const whGlosses = new Set(['WHAT', 'WHERE', 'HOW']);
+  const whGlosses = new Set(['WHAT', 'WHERE', 'HOW', 'WHY', 'WHEN', 'HOW_MANY']);
   const whSigns = matchedSigns.filter((s) => whGlosses.has(s.gloss));
   const nonWhSigns = matchedSigns.filter((s) => !whGlosses.has(s.gloss));
   const orderedSigns = [...nonWhSigns, ...whSigns];

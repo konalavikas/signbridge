@@ -27,6 +27,7 @@ class RefineSentenceResponse(BaseModel):
 class TranslateRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=400)
     target_language: str = Field(..., pattern="^(en|te|hi)$")
+    source_language: Optional[str] = Field(default=None, pattern="^(en|te|hi)$")
 
 
 class TranslateResponse(BaseModel):

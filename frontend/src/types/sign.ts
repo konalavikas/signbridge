@@ -36,7 +36,59 @@ export interface FaceExpressionSignals {
   browFurrow: number;
   smile: number;
   jawOpen: number;
-  label: 'neutral' | 'question' | 'affirmative' | 'concern';
+  mouthFrown?: number;
+  eyeWide?: number;
+  label: 'neutral' | 'question' | 'affirmative' | 'concern' | 'angry' | 'surprised';
+}
+
+export type HeadMovementLabel = 'steady' | 'nodding' | 'shaking' | 'tilted';
+
+export interface HeadMovementSignals {
+  pitch: number;
+  yaw: number;
+  roll: number;
+  label: HeadMovementLabel;
+}
+
+export type BodyPostureLabel = 'upright' | 'leaning_forward' | 'slumped' | 'tense';
+
+export interface BodyPostureSignals {
+  shoulderTilt: number;
+  shoulderDrop: number;
+  forwardLean: number;
+  label: BodyPostureLabel;
+}
+
+export type MotionDirectionLabel =
+  | 'static'
+  | 'upward'
+  | 'downward'
+  | 'left'
+  | 'right'
+  | 'wave'
+  | 'circular'
+  | 'opening'
+  | 'closing';
+
+export interface MotionSignals {
+  speed: number;
+  dx: number;
+  dy: number;
+  xSpan: number;
+  ySpan: number;
+  spreadDelta: number;
+  direction: MotionDirectionLabel;
+  isDynamic: boolean;
+}
+
+export interface NonManualGrammarContext {
+  expression: FaceExpressionSignals['label'];
+  headMovement: HeadMovementLabel;
+  bodyPosture: BodyPostureLabel;
+  isQuestion: boolean;
+  isNegated: boolean;
+  isAffirmative: boolean;
+  isUrgent: boolean;
 }
 
 export interface FrameLandmarks {
@@ -45,6 +97,8 @@ export interface FrameLandmarks {
   rightHand?: LandmarkPoint[];
   pose?: LandmarkPoint[];
   faceExpression?: FaceExpressionSignals;
+  headMovement?: HeadMovementSignals;
+  bodyPosture?: BodyPostureSignals;
   handedness: ('Left' | 'Right')[];
   lightingScore: number; // 0-100 estimated frame luma quality
 }
@@ -74,6 +128,10 @@ export interface RecognitionResult {
   modelAvailable: boolean;
   modelMode: ModelMode;
   faceExpression?: FaceExpressionSignals;
+  headMovement?: HeadMovementSignals;
+  bodyPosture?: BodyPostureSignals;
+  motion?: MotionSignals;
+  nonManualGrammar?: NonManualGrammarContext;
   message?: string;
 }
 
@@ -104,6 +162,7 @@ export interface SentenceConstructionResult {
   translations: Record<SupportedLanguage, string>;
   ruleApplied: string;
   usedLlmRefinement: boolean;
+  nonManualGrammar?: NonManualGrammarContext;
 }
 
 export interface CalibratedSample {

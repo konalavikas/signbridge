@@ -1,5 +1,6 @@
 import os
 from typing import List, Optional, Tuple
+from urllib.parse import quote
 import httpx
 
 GEMINI_MODELS = (
@@ -94,25 +95,95 @@ async def refine_sentence_constrained(
     )
 
 
+def detect_script_language(text: str) -> Optional[str]:
+    """Detect Telugu or Hindi (Devanagari) script if present in text."""
+    for ch in text:
+        if "\u0c00" <= ch <= "\u0c7f":
+            return "te"
+        if "\u0900" <= ch <= "\u097f":
+            return "hi"
+    return None
+
+
+async def _translate_with_gtx(
+    text: str, source_language: str, target_language: str
+) -> Optional[str]:
+    """Lightweight online fallback translation via Google Translate GTX endpoint."""
+    sl = source_language if source_language in ("en", "te", "hi") else "auto"
+    url = (
+        "https://translate.googleapis.com/translate_a/single"
+        f"?client=gtx&sl={sl}&tl={target_language}&dt=t&q={quote(text)}"
+    )
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(url, headers={"User-Agent": "Mozilla/5.0"})
+            if resp.status_code != 200:
+                return None
+            data = resp.json()
+            if not isinstance(data, list) or not data or not isinstance(data[0], list):
+                return None
+            parts = [str(seg[0]) for seg in data[0] if isinstance(seg, list) and seg and seg[0]]
+            joined = "".join(parts).strip()
+            return joined or None
+    except Exception:
+        return None
+
+
 async def translate_text_constrained(
-    text: str, target_language: str
+    text: str, target_language: str, source_language: Optional[str] = None
 ) -> Tuple[str, bool]:
-    """Translate text into English, Telugu, or Hindi using Gemini when configured."""
-    api_key = _get_gemini_api_key()
-    if not api_key or target_language == "en":
+    """Translate text between English, Telugu, and Hindi using Gemini with GTX fallback."""
+    cleaned = text.strip()
+    if not cleaned:
         return text, False
 
-    lang_name = "Telugu" if target_language == "te" else "Hindi"
-    prompt = (
-        f"Translate the following short communication sentence into natural, polite {lang_name}. "
-        "Return ONLY the translated text with no quotes, transliteration, or explanation.\n"
-        f"Sentence: {text}\n"
-        f"{lang_name}:"
-    )
+    detected = detect_script_language(cleaned)
+    effective_source = source_language or detected
 
-    result, _ = await _generate_with_gemini(prompt, api_key)
-    if result:
-        out, _ = result
-        return out, True
+    if target_language == "en":
+        if effective_source in (None, "en") and detected is None:
+            return text, False
+        src_lang = effective_source if effective_source in ("te", "hi") else "auto"
+        src_label = "Telugu" if src_lang == "te" else ("Hindi" if src_lang == "hi" else "Telugu/Hindi")
+        api_key = _get_gemini_api_key()
+        if api_key:
+            prompt = (
+                f"Translate the following {src_label} spoken/written sentence into natural, simple, clear English "
+                "suitable for Indian Sign Language conversion. "
+                "Return ONLY the English translation with no quotes, transliteration, or explanation.\n"
+                f"Sentence: {cleaned}\n"
+                "English:"
+            )
+            result, _ = await _generate_with_gemini(prompt, api_key)
+            if result:
+                out, _ = result
+                return out, True
+
+        gtx_out = await _translate_with_gtx(cleaned, src_lang, "en")
+        if gtx_out:
+            return gtx_out, False
+        return text, False
+
+    if effective_source == target_language:
+        return text, False
+
+    api_key = _get_gemini_api_key()
+    lang_name = "Telugu" if target_language == "te" else "Hindi"
+    if api_key:
+        prompt = (
+            f"Translate the following short communication sentence into natural, polite {lang_name}. "
+            "Return ONLY the translated text with no quotes, transliteration, or explanation.\n"
+            f"Sentence: {cleaned}\n"
+            f"{lang_name}:"
+        )
+
+        result, _ = await _generate_with_gemini(prompt, api_key)
+        if result:
+            out, _ = result
+            return out, True
+
+    gtx_out = await _translate_with_gtx(cleaned, effective_source or "en", target_language)
+    if gtx_out:
+        return gtx_out, False
 
     return text, False

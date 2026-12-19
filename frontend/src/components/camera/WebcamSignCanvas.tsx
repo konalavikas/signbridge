@@ -31,6 +31,7 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+  const motionTrailRef = useRef<Array<{ x: number; y: number }>>([]);
 
   const [isActive, setIsActive] = useState(false);
   const [isLoadingModel, setIsLoadingModel] = useState(false);
@@ -40,6 +41,11 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [lightingScore, setLightingScore] = useState<number>(75);
   const [handsCount, setHandsCount] = useState<number>(0);
+  const [liveSignals, setLiveSignals] = useState<{
+    expression: string;
+    head: string;
+    posture: string;
+  }>({ expression: 'neutral', head: 'steady', posture: 'upright' });
 
   const { recognition, updatePrivacy } = useSettingsStore();
 
@@ -56,10 +62,69 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
       videoRef.current.srcObject = null;
     }
     mediapipeService.resetSmoothing();
+    motionTrailRef.current = [];
     setIsActive(false);
     setHandsCount(0);
+    setLiveSignals({ expression: 'neutral', head: 'steady', posture: 'upright' });
     onCameraStateChange?.(false);
   }, [onCameraStateChange]);
+
+  const drawPose = (
+    ctx: CanvasRenderingContext2D,
+    pose: LandmarkPoint[],
+    width: number,
+    height: number
+  ) => {
+    const pairs: Array<[number, number]> = [
+      [11, 12],
+      [11, 13],
+      [13, 15],
+      [12, 14],
+      [14, 16],
+      [7, 8],
+    ];
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 2.2;
+    for (const [a, b] of pairs) {
+      const p1 = pose[a];
+      const p2 = pose[b];
+      if (!p1 || !p2) continue;
+      if ((p1.visibility ?? 1) < 0.3 || (p2.visibility ?? 1) < 0.3) continue;
+      ctx.beginPath();
+      ctx.moveTo(p1.x * width, p1.y * height);
+      ctx.lineTo(p2.x * width, p2.y * height);
+      ctx.stroke();
+    }
+    const nose = pose[0];
+    if (nose && (nose.visibility ?? 1) >= 0.3) {
+      ctx.beginPath();
+      ctx.arc(nose.x * width, nose.y * height, 4, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  const drawMotionTrail = (
+    ctx: CanvasRenderingContext2D,
+    trail: Array<{ x: number; y: number }>,
+    width: number,
+    height: number
+  ) => {
+    if (trail.length < 2) return;
+    ctx.save();
+    for (let i = 1; i < trail.length; i++) {
+      const alpha = (i / trail.length) * 0.75;
+      ctx.strokeStyle = `rgba(214, 168, 79, ${alpha.toFixed(2)})`;
+      ctx.lineWidth = 1.5 + (i / trail.length) * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(trail[i - 1].x * width, trail[i - 1].y * height);
+      ctx.lineTo(trail[i].x * width, trail[i].y * height);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
 
   const drawHand = (
     ctx: CanvasRenderingContext2D,
@@ -191,6 +256,19 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           if (frame) {
             const pulsePhase = now * 0.008;
+            if (frame.pose) {
+              drawPose(ctx, frame.pose, canvas.width, canvas.height);
+            }
+            const leadHand = frame.rightHand || frame.leftHand;
+            if (leadHand?.[8]) {
+              motionTrailRef.current.push({ x: leadHand[8].x, y: leadHand[8].y });
+              if (motionTrailRef.current.length > 14) {
+                motionTrailRef.current.shift();
+              }
+              drawMotionTrail(ctx, motionTrailRef.current, canvas.width, canvas.height);
+            } else {
+              motionTrailRef.current = [];
+            }
             if (frame.leftHand) {
               drawHand(ctx, frame.leftHand, canvas.width, canvas.height, 'rgba(229, 72, 85, 0.9)', pulsePhase);
             }
@@ -199,6 +277,11 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
             }
             setLightingScore(frame.lightingScore);
             setHandsCount(frame.handedness.length);
+            setLiveSignals({
+              expression: frame.faceExpression?.label ?? 'neutral',
+              head: frame.headMovement?.label ?? 'steady',
+              posture: frame.bodyPosture?.label ?? 'upright',
+            });
           }
         }
 
@@ -351,10 +434,21 @@ export const WebcamSignCanvas: React.FC<WebcamSignCanvasProps> = ({
       )}
 
       {isActive && (
-        <div className="px-4 py-2.5 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between gap-3">
-          <span className="text-xs text-slate-400">
-            {t.camera.lightingQuality}: <strong className="text-slate-200">{lightingScore}%</strong>
-          </span>
+        <div className="px-4 py-2.5 bg-slate-900/90 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
+            <span>
+              {t.camera.lightingQuality}: <strong className="text-slate-100">{lightingScore}%</strong>
+            </span>
+            <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 capitalize">
+              Face: <strong className="text-sky-300">{liveSignals.expression}</strong>
+            </span>
+            <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 capitalize">
+              Head: <strong className="text-emerald-300">{liveSignals.head}</strong>
+            </span>
+            <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 capitalize">
+              Posture: <strong className="text-amber-300">{liveSignals.posture.replace('_', ' ')}</strong>
+            </span>
+          </div>
           <button
             type="button"
             onClick={stopCamera}

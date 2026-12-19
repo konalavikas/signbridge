@@ -62,7 +62,7 @@ async def refine_sentence(payload: RefineSentenceRequest) -> RefineSentenceRespo
 )
 async def translate_text(payload: TranslateRequest) -> TranslateResponse:
     translated, used_llm = await translate_text_constrained(
-        payload.text, payload.target_language
+        payload.text, payload.target_language, payload.source_language
     )
     return TranslateResponse(
         translated_text=translated,

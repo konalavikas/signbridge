@@ -176,7 +176,7 @@ export const RecognitionStatusPanel: React.FC<RecognitionStatusPanelProps> = ({
       )}
 
       {/* Measured Telemetry */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 text-xs">
         <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
           <div className="text-slate-400">{t.recognitionPanel.detectedHands}</div>
           <div className="font-semibold text-slate-100 mt-0.5">
@@ -186,12 +186,10 @@ export const RecognitionStatusPanel: React.FC<RecognitionStatusPanelProps> = ({
           </div>
         </div>
         <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-          <div className="text-slate-400">{t.recognitionPanel.inferenceLatency}</div>
-          <div className="font-semibold text-slate-100 mt-0.5">{recognition.latencyMs} ms</div>
-        </div>
-        <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-          <div className="text-slate-400">{t.recognitionPanel.processingFps}</div>
-          <div className="font-semibold text-slate-100 mt-0.5">{recognition.fps} fps</div>
+          <div className="text-slate-400">Motion</div>
+          <div className="font-semibold text-amber-300 mt-0.5 capitalize">
+            {recognition.motion?.isDynamic ? recognition.motion.direction : 'static'}
+          </div>
         </div>
         <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
           <div className="text-slate-400">{t.recognitionPanel.faceExpression}</div>
@@ -200,6 +198,26 @@ export const RecognitionStatusPanel: React.FC<RecognitionStatusPanelProps> = ({
               ? t.recognitionPanel.expressions[recognition.faceExpression.label] || recognition.faceExpression.label
               : t.recognitionPanel.expressions.neutral}
           </div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+          <div className="text-slate-400">Head Movement</div>
+          <div className="font-semibold text-emerald-300 mt-0.5 capitalize">
+            {recognition.headMovement?.label ?? 'steady'}
+          </div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+          <div className="text-slate-400">Body Posture</div>
+          <div className="font-semibold text-purple-300 mt-0.5 capitalize">
+            {(recognition.bodyPosture?.label ?? 'upright').replace('_', ' ')}
+          </div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+          <div className="text-slate-400">{t.recognitionPanel.inferenceLatency}</div>
+          <div className="font-semibold text-slate-100 mt-0.5">{recognition.latencyMs} ms</div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+          <div className="text-slate-400">{t.recognitionPanel.processingFps}</div>
+          <div className="font-semibold text-slate-100 mt-0.5">{recognition.fps} fps</div>
         </div>
         <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
           <div className="text-slate-400">{t.recognitionPanel.modelStatus}</div>

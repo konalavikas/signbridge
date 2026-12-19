@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { translateTextToIsl } from '../services/reverseTranslator';
+import {
+  translateSpeechOrTextToIsl,
+  translateTextToIsl,
+  translateToEnglishOffline,
+} from '../services/reverseTranslator';
 
 describe('reverseTranslator', () => {
   it('maps English input to ISL glosses and places WH-words at the end', () => {
@@ -61,5 +65,34 @@ describe('reverseTranslator', () => {
     expect(clean.unsupportedTokens).toEqual([]);
     expect(clean.matchedSigns.find((s) => s.gloss === 'PEN')?.youtubeVideoId).toBe('yk1x10hOd1M');
     expect(clean.matchedSigns.find((s) => s.gloss === 'TABLE')?.youtubeVideoId).toBe('YQflbkaOx2g');
+  });
+
+  it('translates Telugu and Hindi sentences to English first and then converts to ISL signs', async () => {
+    const teOffline = translateToEnglishOffline('నాకు నీళ్ళు కావాలి', 'te');
+    expect(teOffline.translated).toBe(true);
+    expect(teOffline.englishText).toBe('I want some water.');
+
+    const hiOffline = translateToEnglishOffline('मुझे मदद चाहिए', 'hi');
+    expect(hiOffline.translated).toBe(true);
+    expect(hiOffline.englishText).toBe('I need help.');
+
+    const teFull = await translateSpeechOrTextToIsl('నాకు డాక్టర్ కావాలి', 'te', {
+      isOnline: false,
+    });
+    expect(teFull.sourceLanguage).toBe('te');
+    expect(teFull.wasTranslatedToEnglish).toBe(true);
+    expect(teFull.englishText).toBe('I need a doctor.');
+    expect(teFull.reverse.islGlossSequence).toEqual(['I', 'NEED', 'DOCTOR']);
+
+    const hiFull = await translateSpeechOrTextToIsl('आप कैसे हैं?', 'hi', {
+      isOnline: false,
+    });
+    expect(hiFull.sourceLanguage).toBe('hi');
+    expect(hiFull.wasTranslatedToEnglish).toBe(true);
+    expect(hiFull.englishText).toBe('How are you?');
+    expect(hiFull.reverse.islGlossSequence).toEqual(['YOU', 'HOW']);
+
+    const teDirect = translateTextToIsl('దయచేసి నీళ్ళు ఇవ్వండి');
+    expect(teDirect.islGlossSequence).toContain('WATER');
   });
 });

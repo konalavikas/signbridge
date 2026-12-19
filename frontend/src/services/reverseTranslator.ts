@@ -474,9 +474,15 @@ function normalizePhraseKey(text: string): string {
 const CONVERSATIONAL_PHRASES_TO_EN: Record<string, string> = {
   // Telugu common spoken phrases
   'మీరు ఎలా ఉన్నారు': 'How are you doing?',
+  'మీరు ఎలా ఉన్నారు?': 'How are you doing?',
   'ఎలా ఉన్నారు': 'How are you?',
+  'ఎలా ఉన్నావు': 'How are you?',
+  'ఎలా ఉన్నావ్': 'How are you?',
+  'నువ్వు ఎలా ఉన్నావు': 'How are you?',
   'నేను బాగున్నాను': 'I am fine.',
   'నేను బాగున్నాను ధన్యవాదాలు': 'I am fine, thank you',
+  'మీరు బాగున్నారా': 'Are you fine?',
+  'బాగున్నావా': 'Are you fine?',
   'ధన్యవాదాలు': 'Thank you.',
   'నమస్కారం': 'Hello',
   'శుభోదయం': 'Good morning',
@@ -491,15 +497,20 @@ const CONVERSATIONAL_PHRASES_TO_EN: Record<string, string> = {
   'నాకు ఆకలిగా ఉంది': 'I am hungry.',
   'నాకు సహాయం కావాలి': 'I need help.',
   'దయచేసి సహాయం చేయండి': 'Please help me.',
+  'నాకు డాక్టర్ కావాలి': 'I need a doctor.',
   'మీ పేరు ఏమిటి': 'What is your name?',
   'మీరు ఏం చేస్తున్నారు': 'What are you doing?',
+  'ఏం చేస్తున్నావు': 'What are you doing?',
   'నేను ఇంటికి వెళ్తున్నాను': 'I am going home.',
   'ఆసుపత్రి ఎక్కడ ఉంది': 'Where is the hospital?',
   'బాత్రూమ్ ఎక్కడ ఉంది': 'Where is the bathroom?',
   'క్షమించండి': 'Sorry',
   // Hindi common spoken phrases
   'आप कैसे हैं': 'How are you doing?',
+  'आप कैसे हो': 'How are you?',
+  'तुम कैसे हो': 'How are you?',
   'कैसे हैं': 'How are you?',
+  'कैसे हो': 'How are you?',
   'मैं ठीक हूँ': 'I am fine.',
   'मैं ठीक हूँ धन्यवाद': 'I am fine, thank you',
   'मैं अच्छा हूँ': 'I am fine.',
@@ -517,27 +528,82 @@ const CONVERSATIONAL_PHRASES_TO_EN: Record<string, string> = {
   'मुझे खाना चाहिए': 'I want some food.',
   'मुझे भूख लगी है': 'I am hungry.',
   'मुझे मदद चाहिए': 'I need help.',
+  'मुझे डॉक्टर चाहिए': 'I need a doctor.',
   'कृपया मदद करें': 'Please help me.',
   'आपका नाम क्या है': 'What is your name?',
   'आप क्या कर रहे हैं': 'What are you doing?',
+  'आप क्या कर रहे हो': 'What are you doing?',
   'मैं घर जा रहा हूँ': 'I am going home.',
   'मैं घर जा रही हूँ': 'I am going home.',
   'अस्पताल कहाँ है': 'Where is the hospital?',
   'शौचालय कहाँ है': 'Where is the bathroom?',
   'माफ़ कीजिए': 'Sorry',
   'क्षमा करें': 'Sorry',
-  // Romanized Telugu & Hindi quick phrases
+  // Romanized Telugu spoken & Speech-to-Text phonetic variants
+  'ela vunnavu': 'How are you?',
+  'ela unnavu': 'How are you?',
+  'ela vunnav': 'How are you?',
+  'ela unnav': 'How are you?',
+  'yela vunnavu': 'How are you?',
+  'yela unnavu': 'How are you?',
+  'yela vunnav': 'How are you?',
+  'yela unnav': 'How are you?',
+  'ala vunnavu': 'How are you?',
+  'ala unnavu': 'How are you?',
+  'ila unnavu': 'How are you?',
+  'elavunnavu': 'How are you?',
+  'elaunnaru': 'How are you?',
+  'ela unnaru': 'How are you?',
+  'ela vunnaru': 'How are you?',
+  'nuvvu ela unnavu': 'How are you?',
+  'nuvvu ela vunnavu': 'How are you?',
   'meeru ela unnaru': 'How are you doing?',
+  'meeru ela vunnaru': 'How are you doing?',
+  'bagunnava': 'Are you fine?',
+  'baagunnava': 'Are you fine?',
+  'bagunnara': 'Are you fine?',
+  'baagunnara': 'Are you fine?',
+  'bagunnanu': 'I am fine.',
   'nenu baagunnanu': 'I am fine.',
+  'nenu bagunnanu': 'I am fine.',
+  'mee peru emiti': 'What is your name?',
+  'nee peru enti': 'What is your name?',
+  'em chestunnavu': 'What are you doing?',
+  'meeru em chestunnaru': 'What are you doing?',
   'naku neellu kavali': 'I need water.',
+  'naku water kavali': 'I need water.',
+  'manchi neellu ivvandi': 'Please give me water.',
+  'dayachesi neellu ivvandi': 'Please give me water.',
   'naku sahayam kavali': 'I need help.',
+  'dayachesi sahayam cheyandi': 'Please help me.',
+  'naku doctor kavali': 'I need a doctor.',
+  'naku pain ga undi': 'I am in pain.',
+  'bathroom ekkada undi': 'Where is the bathroom?',
+  'hospital ekkada undi': 'Where is the hospital?',
   'dhanyavadalu': 'Thank you.',
   'namaskaram': 'Hello',
+  // Romanized Hindi spoken & Speech-to-Text phonetic variants
   'aap kaise hain': 'How are you doing?',
+  'aap kaise ho': 'How are you?',
+  'tum kaise ho': 'How are you?',
+  'kaise ho': 'How are you?',
+  'kaise hain': 'How are you?',
   'main theek hoon': 'I am fine.',
+  'main theek hu': 'I am fine.',
+  'main thik hoon': 'I am fine.',
+  'main thik hu': 'I am fine.',
+  'aap kya kar rahe ho': 'What are you doing?',
+  'aap kya kar rahe hain': 'What are you doing?',
+  'kya kar rahe ho': 'What are you doing?',
+  'kya kar rahe hain': 'What are you doing?',
+  'aapka naam kya hai': 'What is your name?',
   'mujhe paani chahiye': 'I need water.',
+  'mujhe pani chahiye': 'I need water.',
   'mujhe madad chahiye': 'I need help.',
+  'mujhe doctor chahiye': 'I need a doctor.',
   'kripya madad karein': 'Please help me.',
+  'bathroom kahan hai': 'Where is the bathroom?',
+  'hospital kahan hai': 'Where is the hospital?',
   'dhanyawad': 'Thank you.',
   'namaste': 'Hello',
 };
@@ -855,13 +921,26 @@ const ROMANIZED_TE_HI_TO_EN: Record<string, string> = {
   nenu: 'i',
   naku: 'i',
   meeru: 'you',
+  nuvvu: 'you',
+  meeku: 'you',
+  neeku: 'you',
+  vunnavu: 'you',
+  unnavu: 'you',
+  vunnav: 'you',
+  unnav: 'you',
+  unnaru: 'you',
+  vunnaru: 'you',
+  unnara: 'you',
+  vunnara: 'you',
   avunu: 'yes',
   kadu: 'no',
   ledu: 'no',
   kavali: 'want',
+  kavala: 'want',
   avasaram: 'need',
   neellu: 'water',
   neeru: 'water',
+  manchi: 'good',
   bhojanam: 'food',
   sahayam: 'help',
   noppi: 'pain',
@@ -869,23 +948,49 @@ const ROMANIZED_TE_HI_TO_EN: Record<string, string> = {
   mandulu: 'medicine',
   peru: 'name',
   emiti: 'what',
+  enti: 'what',
+  emi: 'what',
   ekkada: 'where',
   ela: 'how',
+  yela: 'how',
+  eppudu: 'when',
+  enduku: 'why',
   shubhodayam: 'good morning',
+  bagunnava: 'fine',
+  baagunnava: 'fine',
+  bagunnara: 'fine',
+  baagunnara: 'fine',
+  bagunnanu: 'fine',
+  baagunnanu: 'fine',
+  chestunnavu: 'doing',
+  chestunnaru: 'doing',
+  velthunnanu: 'go',
+  vasthunnanu: 'come',
+  vasthava: 'come',
+  vastava: 'come',
   randi: 'come',
   vellandi: 'go',
   agandi: 'stop',
+  ivvandi: 'please',
+  cheyandi: 'do',
   illu: 'home',
   aakali: 'hungry',
   nidra: 'sleep',
   main: 'i',
   mujhe: 'i',
+  mera: 'my',
+  meri: 'my',
+  mere: 'my',
   aap: 'you',
   aapka: 'your',
+  aapki: 'your',
+  tum: 'you',
+  tumhara: 'your',
   haan: 'yes',
   nahi: 'no',
   chahiye: 'want',
   paani: 'water',
+  pani: 'water',
   khana: 'food',
   chai: 'tea',
   doodh: 'milk',
@@ -897,19 +1002,36 @@ const ROMANIZED_TE_HI_TO_EN: Record<string, string> = {
   kya: 'what',
   kahan: 'where',
   kaise: 'how',
+  kaun: 'who',
+  kyon: 'why',
+  kyun: 'why',
+  kab: 'when',
+  kar: 'do',
   theek: 'fine',
+  thik: 'fine',
   ghar: 'home',
   suprabhat: 'good morning',
   aaiye: 'come',
   jaaiye: 'go',
   rukiye: 'stop',
+  aao: 'come',
+  jao: 'go',
+  batao: 'speak',
+  bulao: 'call',
   bhookh: 'hungry',
+  bhukh: 'hungry',
   neend: 'sleep',
   aag: 'fire',
   durghatna: 'accident',
+  rahe: '',
+  raha: '',
+  rahi: '',
   hain: '',
   hoon: '',
+  hu: '',
   hai: '',
+  ho: '',
+  undi: '',
 };
 
 const DICT_TOKEN_TO_EN: Record<string, string> = (() => {
@@ -967,8 +1089,11 @@ export function translateToEnglishOffline(
   const trimmed = text.trim();
   if (!trimmed) return { englishText: '', translated: false };
 
-  const detected = detectScriptLanguage(trimmed);
-  const effectiveLang = sourceLanguage ?? detected ?? 'en';
+  const detected = detectScriptLanguage(trimmed) ?? inferRomanizedLanguage(trimmed);
+  const effectiveLang =
+    sourceLanguage && sourceLanguage !== 'en'
+      ? sourceLanguage
+      : detected ?? sourceLanguage ?? 'en';
 
   if (effectiveLang === 'en' && !detected) {
     return { englishText: trimmed, translated: false };
@@ -1027,8 +1152,31 @@ export function translateToEnglishOffline(
   return { englishText: finalEnglish, translated: translatedAny };
 }
 
+const ROMANIZED_TE_DETECT_SET = new Set([
+  'namaskaram', 'dhanyavadalu', 'dayachesi', 'kshaminchandi', 'nenu', 'naku',
+  'meeru', 'nuvvu', 'meeku', 'neeku', 'vunnavu', 'unnavu', 'vunnav', 'unnav',
+  'unnaru', 'vunnaru', 'unnara', 'vunnara', 'kavali', 'kavala', 'avasaram',
+  'neellu', 'neeru', 'bhojanam', 'sahayam', 'noppi', 'mandulu', 'emiti', 'enti',
+  'ekkada', 'ela', 'yela', 'eppudu', 'enduku', 'shubhodayam', 'bagunnava',
+  'baagunnava', 'bagunnara', 'baagunnara', 'bagunnanu', 'baagunnanu',
+  'chestunnavu', 'chestunnaru', 'velthunnanu', 'vasthunnanu', 'vasthava',
+  'vastava', 'randi', 'vellandi', 'agandi', 'ivvandi', 'cheyandi', 'illu',
+  'aakali', 'nidra', 'avunu', 'kadu', 'ledu', 'elavunnavu', 'elaunnaru',
+]);
+
+const ROMANIZED_HI_DETECT_SET = new Set([
+  'dhanyawad', 'shukriya', 'kripya', 'mujhe', 'mera', 'meri', 'mere',
+  'aapka', 'aapki', 'tumhara', 'haan', 'nahi', 'chahiye', 'paani', 'pani',
+  'khana', 'doodh', 'madad', 'dard', 'dawai', 'aspatal', 'naam', 'kya',
+  'kahan', 'kaise', 'kaun', 'kyon', 'kyun', 'kab', 'theek', 'thik', 'ghar',
+  'suprabhat', 'aaiye', 'jaaiye', 'rukiye', 'bhookh', 'bhukh', 'neend',
+  'durghatna', 'hoon', 'hain', 'rahe', 'raha', 'rahi', 'batao', 'bulao',
+]);
+
 const ROMANIZED_MARKER_SET = new Set(
-  Object.keys(ROMANIZED_TE_HI_TO_EN).filter((k) => k !== 'tea' && k !== 'chai' && k !== 'main')
+  Object.keys(ROMANIZED_TE_HI_TO_EN).filter(
+    (k) => k !== 'tea' && k !== 'chai' && k !== 'main' && k !== 'ho'
+  )
 );
 
 function looksLikeRomanizedTeHi(text: string): boolean {
@@ -1038,6 +1186,30 @@ function looksLikeRomanizedTeHi(text: string): boolean {
     .split(/\s+/)
     .filter(Boolean);
   return words.some((w) => ROMANIZED_MARKER_SET.has(w));
+}
+
+export function inferRomanizedLanguage(text: string): 'te' | 'hi' | null {
+  const normalized = normalizePhraseKey(text);
+  if (!normalized) return null;
+
+  const words = normalized
+    .replace(/[^\w\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (words.some((w) => ROMANIZED_TE_DETECT_SET.has(w))) {
+    return 'te';
+  }
+  if (words.some((w) => ROMANIZED_HI_DETECT_SET.has(w))) {
+    return 'hi';
+  }
+  if (CONVERSATIONAL_PHRASES_TO_EN[normalized]) {
+    if (words.includes('namaste')) return null; // Mapped directly to NAMASTE sign in English mode
+    return words.some((w) => w === 'aap' || w === 'tum' || w === 'kar' || w === 'hai' || w === 'ho')
+      ? 'hi'
+      : 'te';
+  }
+  return null;
 }
 
 async function translateWithPublicApi(
@@ -1109,18 +1281,18 @@ export async function translateSpeechOrTextToIsl(
 ): Promise<MultilingualIslTranslation> {
   const trimmed = inputText.trim();
   const detected = detectScriptLanguage(trimmed);
-  const exactAsciiRomanized =
-    !detected && preferredSourceLang !== 'en'
-      ? Boolean(findExactOfflineEnglishTranslation(trimmed, preferredSourceLang)) ||
-        looksLikeRomanizedTeHi(trimmed)
-      : false;
+  const inferredRomanized = !detected ? inferRomanizedLanguage(trimmed) : null;
   const sourceLanguage: SupportedLanguage =
-    detected ?? (exactAsciiRomanized ? preferredSourceLang : 'en');
+    detected ??
+    inferredRomanized ??
+    (preferredSourceLang !== 'en' && looksLikeRomanizedTeHi(trimmed)
+      ? preferredSourceLang
+      : 'en');
 
   if (!trimmed) {
     return {
       originalText: inputText,
-      sourceLanguage: detected ?? preferredSourceLang,
+      sourceLanguage: detected ?? inferredRomanized ?? preferredSourceLang,
       englishText: '',
       wasTranslatedToEnglish: false,
       usedBackend: false,
@@ -1161,12 +1333,17 @@ export async function translateSpeechOrTextToIsl(
     const apiBase = options?.apiBaseUrl ?? getApiBaseUrl();
     const backendRes = await translateWithBackend(trimmed, 'en', apiBase, sourceLanguage);
     const candidate = backendRes.translatedText.trim();
-    if (candidate && !detectScriptLanguage(candidate) && candidate.toLowerCase() !== trimmed.toLowerCase()) {
+    if (
+      candidate &&
+      !detectScriptLanguage(candidate) &&
+      !inferRomanizedLanguage(candidate) &&
+      candidate.toLowerCase() !== trimmed.toLowerCase()
+    ) {
       englishText = candidate;
       usedBackend = true;
     }
 
-    if (!englishText && (sourceLanguage === 'te' || sourceLanguage === 'hi') && detected) {
+    if (!englishText && (sourceLanguage === 'te' || sourceLanguage === 'hi')) {
       const publicCandidate = await translateWithPublicApi(trimmed, sourceLanguage);
       if (publicCandidate) {
         englishText = publicCandidate;
@@ -1206,7 +1383,7 @@ function normalizeContractions(text: string): string {
 }
 
 export function translateTextToIsl(inputText: string): ReverseTranslationResult {
-  const detected = detectScriptLanguage(inputText);
+  const detected = detectScriptLanguage(inputText) ?? inferRomanizedLanguage(inputText);
   const textForIsl = detected
     ? translateToEnglishOffline(inputText, detected).englishText
     : inputText;

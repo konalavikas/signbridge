@@ -943,10 +943,11 @@ describe('HeroCalibration and SectionTransition animations', () => {
     useSettingsStore.getState().setLanguage('en');
     useSettingsStore.getState().setOnline(false);
 
+    type MockResultItem = ArrayLike<{ transcript: string }> & { isFinal?: boolean };
     const instances: Array<{
       lang: string;
       interimResults: boolean;
-      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onresult: ((ev: { results: ArrayLike<MockResultItem> }) => void) | null;
       onerror: ((ev: { error: string }) => void) | null;
       onend: (() => void) | null;
       start: () => void;
@@ -956,7 +957,7 @@ describe('HeroCalibration and SectionTransition animations', () => {
     class MockSpeechRecognition {
       lang = '';
       interimResults = false;
-      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null = null;
+      onresult: ((ev: { results: ArrayLike<MockResultItem> }) => void) | null = null;
       onerror: ((ev: { error: string }) => void) | null = null;
       onend: (() => void) | null = null;
       start() {
@@ -1013,14 +1014,29 @@ describe('HeroCalibration and SectionTransition animations', () => {
       });
       expect(screen.getByText(/Translated \(HI → English → ISL\)/i)).toBeInTheDocument();
 
-      // Switch back to English speech mode while active mic restarts cleanly in new language
+      // Switch back to English speech mode: phonetic "ela vunnavu" even as interim text before onend translates & signs
       fireEvent.click(screen.getByRole('button', { name: 'Speak in English' }));
       fireEvent.click(screen.getByRole('button', { name: /Toggle Speech Mode/i }));
       expect(instances[2].lang).toBe('en-IN');
 
+      const interimResult = Object.assign([{ transcript: 'ela vunnavu' }], { isFinal: false });
+      instances[2].onresult?.({ results: [interimResult] });
+      await waitFor(() => {
+        expect(screen.getByText(/Hearing speech:/i)).toBeInTheDocument();
+      });
+      instances[2].onend?.();
+
+      await waitFor(() => {
+        expect(screen.getAllByText('How are you?').length).toBeGreaterThanOrEqual(1);
+      });
+      expect(screen.getByText('YOU + HOW')).toBeInTheDocument();
+      expect(screen.getByText('ISL Sign Sequence (1 / 2)')).toBeInTheDocument();
+
       // Clicking Telugu while mic is already listening seamlessly restarts recognition in te-IN
+      fireEvent.click(screen.getByRole('button', { name: /Toggle Speech Mode/i }));
+      expect(instances[3].lang).toBe('en-IN');
       fireEvent.click(screen.getByRole('button', { name: 'Speak in తెలుగు' }));
-      expect(instances[3].lang).toBe('te-IN');
+      expect(instances[4].lang).toBe('te-IN');
     } finally {
       win.SpeechRecognition = prevRec;
       useSettingsStore.getState().setOnline(true);

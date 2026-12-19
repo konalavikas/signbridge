@@ -56,6 +56,9 @@ export const SignDemonstrationPlayer: React.FC<SignDemonstrationPlayerProps> = (
   useEffect(() => {
     setActiveIndex(0);
     setShowYoutubeVideo(false);
+    if (signs.length > 0) {
+      setIsPlaying(true);
+    }
   }, [signs]);
 
   useEffect(() => {

@@ -133,6 +133,28 @@ describe('reverseTranslator', () => {
       expect(asciiEnglish.sourceLanguage).toBe('en');
       expect(asciiEnglish.englishText).toBe('I need water');
       expect(asciiEnglish.reverse.islGlossSequence).toEqual(['I', 'NEED', 'WATER']);
+
+      // Phonetic Telugu/Hindi like "ela vunnavu" should auto-translate to English & ISL signs even in default EN mode
+      const phoneticTe = await translateSpeechOrTextToIsl('ela vunnavu', 'en', {
+        isOnline: false,
+      });
+      expect(phoneticTe.sourceLanguage).toBe('te');
+      expect(phoneticTe.wasTranslatedToEnglish).toBe(true);
+      expect(phoneticTe.englishText).toBe('How are you?');
+      expect(phoneticTe.reverse.islGlossSequence).toEqual(['YOU', 'HOW']);
+
+      const nativeTeInformal = await translateSpeechOrTextToIsl('ఎలా ఉన్నావు', 'te', {
+        isOnline: false,
+      });
+      expect(nativeTeInformal.englishText).toBe('How are you?');
+      expect(nativeTeInformal.reverse.islGlossSequence).toEqual(['YOU', 'HOW']);
+
+      const phoneticHi = await translateSpeechOrTextToIsl('aap kaise ho', 'en', {
+        isOnline: false,
+      });
+      expect(phoneticHi.sourceLanguage).toBe('hi');
+      expect(phoneticHi.englishText).toBe('How are you?');
+      expect(phoneticHi.reverse.islGlossSequence).toEqual(['YOU', 'HOW']);
     } finally {
       globalThis.fetch = origFetch;
     }

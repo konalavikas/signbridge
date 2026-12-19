@@ -21,6 +21,7 @@ import { useSettingsStore } from '../stores/useSettingsStore';
 import { recognitionPipeline } from '../services/ai/signClassifier';
 import { indexedDbService } from '../services/indexedDbService';
 import {
+  inferRomanizedLanguage,
   translateSpeechOrTextToIsl,
 } from '../services/reverseTranslator';
 import { detectScriptLanguage } from '../services/sentenceBuilder';
@@ -34,11 +35,15 @@ import {
 import type { FrameLandmarks, SignDictionaryEntry, SupportedLanguage } from '../types/sign';
 import { useT } from '../i18n/translations';
 
+interface BrowserSpeechRecognitionResult extends ArrayLike<{ transcript: string }> {
+  isFinal?: boolean;
+}
+
 interface BrowserSpeechRecognition {
   lang: string;
   interimResults: boolean;
   continuous?: boolean;
-  onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onresult: (ev: { results: ArrayLike<BrowserSpeechRecognitionResult> }) => void;
   onerror: (ev: { error: string }) => void;
   onend: () => void;
   start: () => void;
@@ -106,6 +111,7 @@ export const TwoWayConversationPage: React.FC = () => {
   const [lastHearingSourceLang, setLastHearingSourceLang] = useState<SupportedLanguage>('en');
   const [lastHearingReply, setLastHearingReply] = useState('');
   const [isListening, setIsListening] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
   const [activeReplaySigns, setActiveReplaySigns] = useState<SignDictionaryEntry[]>([]);
   const [activeUnsupported, setActiveUnsupported] = useState<string[]>([]);
@@ -114,8 +120,11 @@ export const TwoWayConversationPage: React.FC = () => {
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const autoConvertVoiceRef = useRef(autoConvertVoice);
   const hearingInputRef = useRef(hearingInput);
+  const interimTranscriptRef = useRef('');
+  const speechLangRef = useRef<SupportedLanguage>(speechInputLang);
   autoConvertVoiceRef.current = autoConvertVoice;
   hearingInputRef.current = hearingInput;
+  speechLangRef.current = speechInputLang;
 
   useEffect(() => {
     setSpeechInputLang(speech.language);
@@ -251,6 +260,8 @@ export const TwoWayConversationPage: React.FC = () => {
   const stopActiveRecognition = () => {
     const activeRec = recognitionRef.current;
     recognitionRef.current = null;
+    interimTranscriptRef.current = '';
+    setInterimTranscript('');
     if (activeRec) {
       try {
         activeRec.stop();
@@ -277,25 +288,48 @@ export const TwoWayConversationPage: React.FC = () => {
       const rec = new SpeechRec();
       rec.lang =
         SPEECH_LANG_OPTIONS.find((opt) => opt.code === targetLang)?.locale || 'en-IN';
-      rec.interimResults = false;
+      rec.interimResults = true;
       rec.continuous = false;
       updatePrivacy({ micConsentGranted: true });
       recognitionRef.current = rec;
 
-      rec.onresult = (event) => {
-        if (recognitionRef.current !== rec) return;
-        const lastIdx = Math.max(0, event.results.length - 1);
-        const transcript = (event.results[lastIdx]?.[0]?.transcript || '').trim();
-        if (!transcript) return;
-        const effectiveLang = detectScriptLanguage(transcript) ?? targetLang;
-
+      const submitRecognizedTranscript = (spoken: string) => {
+        const effectiveLang =
+          detectScriptLanguage(spoken) ?? inferRomanizedLanguage(spoken) ?? speechLangRef.current;
         if (autoConvertVoiceRef.current) {
           const existing = hearingInputRef.current.trim();
-          const combined = existing ? `${existing} ${transcript}` : transcript;
+          const combined = existing ? `${existing} ${spoken}` : spoken;
           void processHearingReply(combined, effectiveLang);
         } else {
-          setHearingInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+          setHearingInput((prev) => (prev ? `${prev} ${spoken}` : spoken));
         }
+      };
+
+      rec.onresult = (event) => {
+        if (recognitionRef.current !== rec) return;
+        const count = event.results.length;
+        if (count === 0) return;
+
+        let combinedTranscript = '';
+        for (let i = 0; i < count; i++) {
+          const seg = (event.results[i]?.[0]?.transcript || '').trim();
+          if (seg) combinedTranscript = combinedTranscript ? `${combinedTranscript} ${seg}` : seg;
+        }
+        const transcript = combinedTranscript.trim();
+        if (!transcript) return;
+
+        const lastResult = event.results[count - 1];
+        const isFinal = lastResult?.isFinal !== false;
+
+        if (!isFinal) {
+          interimTranscriptRef.current = transcript;
+          setInterimTranscript(transcript);
+          return;
+        }
+
+        interimTranscriptRef.current = '';
+        setInterimTranscript('');
+        submitRecognizedTranscript(transcript);
       };
       rec.onerror = (ev) => {
         if (recognitionRef.current !== rec) return;
@@ -313,19 +347,29 @@ export const TwoWayConversationPage: React.FC = () => {
         } else if (errCode !== 'aborted') {
           setMicError(`Speech recognition error: ${errCode}`);
         }
+        interimTranscriptRef.current = '';
+        setInterimTranscript('');
         recognitionRef.current = null;
         setIsListening(false);
       };
       rec.onend = () => {
         if (recognitionRef.current !== rec) return;
+        const pendingInterim = interimTranscriptRef.current.trim();
+        interimTranscriptRef.current = '';
+        setInterimTranscript('');
         recognitionRef.current = null;
         setIsListening(false);
+        if (pendingInterim) {
+          submitRecognizedTranscript(pendingInterim);
+        }
       };
 
       setIsListening(true);
       rec.start();
     } catch {
       recognitionRef.current = null;
+      interimTranscriptRef.current = '';
+      setInterimTranscript('');
       setMicError('Unable to start microphone recognition.');
       setIsListening(false);
     }
@@ -503,6 +547,16 @@ export const TwoWayConversationPage: React.FC = () => {
               </label>
             </div>
 
+            {interimTranscript && (
+              <div
+                role="status"
+                className="text-xs px-3 py-2 rounded-lg bg-[var(--accent-primary)]/10 border border-[var(--accent-primary)]/35 text-[var(--text-primary)]"
+              >
+                <span className="font-semibold text-[var(--accent-primary)]">Hearing speech:</span>{' '}
+                {interimTranscript}
+              </div>
+            )}
+
             {micError && (
               <div role="alert" className="text-xs px-3 py-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-500">
                 {micError}
@@ -511,7 +565,7 @@ export const TwoWayConversationPage: React.FC = () => {
 
             <textarea
               rows={3}
-              value={hearingInput}
+              value={hearingInput || interimTranscript}
               onChange={(e) => setHearingInput(e.target.value)}
               placeholder={PLACEHOLDER_BY_LANG[speechInputLang]}
               aria-label="Hearing person reply message"

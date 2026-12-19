@@ -825,7 +825,7 @@ export class GeometricLandmarkClassifier {
     }
 
     if (thumb && !index && !middle && !ring && pinky) {
-      if (dx > 0.03) {
+      if (dy > 0.03) {
         return [
           { gloss: 'WHY', confidence: exprLabel === 'question' ? 0.9 : 0.85, isUnknown: false, source: 'geometric' },
           { gloss: 'CALL', confidence: 0.07, isUnknown: false, source: 'geometric' },

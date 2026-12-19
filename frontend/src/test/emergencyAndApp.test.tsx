@@ -1013,10 +1013,14 @@ describe('HeroCalibration and SectionTransition animations', () => {
       });
       expect(screen.getByText(/Translated \(HI → English → ISL\)/i)).toBeInTheDocument();
 
-      // Switch back to English speech mode
+      // Switch back to English speech mode while active mic restarts cleanly in new language
       fireEvent.click(screen.getByRole('button', { name: 'Speak in English' }));
       fireEvent.click(screen.getByRole('button', { name: /Toggle Speech Mode/i }));
       expect(instances[2].lang).toBe('en-IN');
+
+      // Clicking Telugu while mic is already listening seamlessly restarts recognition in te-IN
+      fireEvent.click(screen.getByRole('button', { name: 'Speak in తెలుగు' }));
+      expect(instances[3].lang).toBe('te-IN');
     } finally {
       win.SpeechRecognition = prevRec;
       useSettingsStore.getState().setOnline(true);

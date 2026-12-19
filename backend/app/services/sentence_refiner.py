@@ -129,10 +129,47 @@ async def _translate_with_gtx(
         return None
 
 
+async def _translate_with_mymemory(
+    text: str, source_language: str, target_language: str
+) -> Optional[str]:
+    """CORS-friendly online translation fallback via MyMemory API (prefers neural MT match)."""
+    sl = source_language if source_language in ("en", "te", "hi") else None
+    if not sl or sl == target_language:
+        return None
+    url = (
+        "https://api.mymemory.translated.net/get"
+        f"?q={quote(text)}&langpair={sl}%7C{target_language}"
+    )
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(url, headers={"User-Agent": "SignBridgeAI/1.0"})
+            if resp.status_code != 200:
+                return None
+            data = resp.json()
+            matches = data.get("matches") or []
+            for match in matches:
+                if not isinstance(match, dict):
+                    continue
+                if match.get("created-by") == "MT!" or match.get("model") == "neural":
+                    mt = str(match.get("translation") or "").strip()
+                    if mt and not mt.upper().startswith("MYMEMORY WARNING"):
+                        return mt
+            primary = str((data.get("responseData") or {}).get("translatedText") or "").strip()
+            if (
+                primary
+                and not primary.upper().startswith("MYMEMORY WARNING")
+                and not primary.upper().startswith("PLEASE SELECT")
+            ):
+                return primary
+            return None
+    except Exception:
+        return None
+
+
 async def translate_text_constrained(
     text: str, target_language: str, source_language: Optional[str] = None
 ) -> Tuple[str, bool]:
-    """Translate text between English, Telugu, and Hindi using Gemini with GTX fallback."""
+    """Translate text between English, Telugu, and Hindi using Gemini with GTX/MyMemory fallbacks."""
     cleaned = text.strip()
     if not cleaned:
         return text, False
@@ -162,6 +199,10 @@ async def translate_text_constrained(
         gtx_out = await _translate_with_gtx(cleaned, src_lang, "en")
         if gtx_out:
             return gtx_out, False
+        if src_lang in ("te", "hi"):
+            mm_out = await _translate_with_mymemory(cleaned, src_lang, "en")
+            if mm_out:
+                return mm_out, False
         return text, False
 
     if effective_source == target_language:
@@ -182,8 +223,14 @@ async def translate_text_constrained(
             out, _ = result
             return out, True
 
-    gtx_out = await _translate_with_gtx(cleaned, effective_source or "en", target_language)
+    src_for_online = effective_source or "en"
+    gtx_out = await _translate_with_gtx(cleaned, src_for_online, target_language)
     if gtx_out:
         return gtx_out, False
+
+    if src_for_online in ("en", "te", "hi"):
+        mm_out = await _translate_with_mymemory(cleaned, src_for_online, target_language)
+        if mm_out:
+            return mm_out, False
 
     return text, False

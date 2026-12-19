@@ -202,6 +202,10 @@ export const TwoWayConversationPage: React.FC = () => {
       const text = rawText.trim();
       if (!text) return;
 
+      // Clear buffer ref immediately so subsequent voice turns never concatenate stale text
+      hearingInputRef.current = '';
+      setHearingInput('');
+      setMicError(null);
       setIsTranslatingReply(true);
       try {
         const result = await translateSpeechOrTextToIsl(text, preferredLang, {
@@ -229,7 +233,9 @@ export const TwoWayConversationPage: React.FC = () => {
           unsupportedTokens: result.reverse.unsupportedTokens,
           confirmed: true,
         });
-        setHearingInput('');
+      } catch {
+        setHearingInput(text);
+        setMicError('Could not translate and convert that message to ISL signs. Please try again.');
       } finally {
         setIsTranslatingReply(false);
       }
@@ -242,72 +248,76 @@ export const TwoWayConversationPage: React.FC = () => {
     await processHearingReply(hearingInput, speechInputLang);
   };
 
-  const handleSpeechLangChange = (nextLang: SupportedLanguage) => {
-    setSpeechInputLang(nextLang);
-    setMicError(null);
-    if (isListening && recognitionRef.current) {
+  const stopActiveRecognition = () => {
+    const activeRec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (activeRec) {
       try {
-        recognitionRef.current.stop();
+        activeRec.stop();
       } catch {
         // Ignore stop errors
       }
-      setIsListening(false);
     }
+    setIsListening(false);
   };
 
-  const toggleSpeechToText = () => {
+  const startSpeechRecognition = (targetLang: SupportedLanguage) => {
     setMicError(null);
     if (!speechService.isSttSupported()) {
       setMicError('Speech-to-Text is not supported in this browser. Please type your reply below.');
       return;
     }
 
-    if (isListening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // Ignore stop errors
-      }
-      setIsListening(false);
-      return;
-    }
+    stopActiveRecognition();
 
     try {
       const win = window as unknown as Record<string, new () => BrowserSpeechRecognition>;
       const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
 
-      const activeLang = speechInputLang;
       const rec = new SpeechRec();
       rec.lang =
-        SPEECH_LANG_OPTIONS.find((opt) => opt.code === activeLang)?.locale || 'en-IN';
+        SPEECH_LANG_OPTIONS.find((opt) => opt.code === targetLang)?.locale || 'en-IN';
       rec.interimResults = false;
+      rec.continuous = false;
       updatePrivacy({ micConsentGranted: true });
       recognitionRef.current = rec;
 
       rec.onresult = (event) => {
+        if (recognitionRef.current !== rec) return;
         const lastIdx = Math.max(0, event.results.length - 1);
         const transcript = (event.results[lastIdx]?.[0]?.transcript || '').trim();
         if (!transcript) return;
-        const effectiveLang = detectScriptLanguage(transcript) ?? activeLang;
+        const effectiveLang = detectScriptLanguage(transcript) ?? targetLang;
 
         if (autoConvertVoiceRef.current) {
           const existing = hearingInputRef.current.trim();
           const combined = existing ? `${existing} ${transcript}` : transcript;
-          setHearingInput(combined);
           void processHearingReply(combined, effectiveLang);
         } else {
           setHearingInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
         }
       };
       rec.onerror = (ev) => {
-        setMicError(
-          ev.error === 'not-allowed'
-            ? 'Microphone permission denied. Please allow mic access or type your message.'
-            : `Speech recognition error: ${ev.error}`
-        );
+        if (recognitionRef.current !== rec) return;
+        const errCode = ev.error;
+        if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+          setMicError('Microphone permission denied. Please allow mic access or type your message.');
+        } else if (errCode === 'no-speech') {
+          setMicError('No speech heard. Click Use Microphone again and speak clearly near your mic.');
+        } else if (errCode === 'audio-capture') {
+          setMicError('No microphone device found. Connect a microphone or type below.');
+        } else if (errCode === 'language-not-supported') {
+          setMicError('Voice recognition for this language is unavailable in this browser. Type your message below or switch language.');
+        } else if (errCode === 'network') {
+          setMicError('Voice recognition needs internet access in this browser. You can still type or tap Quick Phrases below.');
+        } else if (errCode !== 'aborted') {
+          setMicError(`Speech recognition error: ${errCode}`);
+        }
+        recognitionRef.current = null;
         setIsListening(false);
       };
       rec.onend = () => {
+        if (recognitionRef.current !== rec) return;
         recognitionRef.current = null;
         setIsListening(false);
       };
@@ -315,9 +325,26 @@ export const TwoWayConversationPage: React.FC = () => {
       setIsListening(true);
       rec.start();
     } catch {
+      recognitionRef.current = null;
       setMicError('Unable to start microphone recognition.');
       setIsListening(false);
     }
+  };
+
+  const handleSpeechLangChange = (nextLang: SupportedLanguage) => {
+    setSpeechInputLang(nextLang);
+    setMicError(null);
+    if (isListening) {
+      startSpeechRecognition(nextLang);
+    }
+  };
+
+  const toggleSpeechToText = () => {
+    if (isListening) {
+      stopActiveRecognition();
+      return;
+    }
+    startSpeechRecognition(speechInputLang);
   };
 
   const activeIslFolders = lastHearingReply

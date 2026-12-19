@@ -95,4 +95,46 @@ describe('reverseTranslator', () => {
     const teDirect = translateTextToIsl('దయచేసి నీళ్ళు ఇవ్వండి');
     expect(teDirect.islGlossSequence).toContain('WATER');
   });
+
+  it('uses browser MyMemory neural fallback when backend is unavailable and preserves ASCII English', async () => {
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/translate')) {
+        throw new Error('Backend offline');
+      }
+      return new Response(
+        JSON.stringify({
+          responseData: { translatedText: 'mujhe doctor ke paas jana hai' },
+          matches: [
+            { translation: 'mujhe doctor ke paas jana hai', 'created-by': 'MateCat' },
+            { translation: 'I have to go to the doctor now.', 'created-by': 'MT!', model: 'neural' },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    try {
+      const hiOnline = await translateSpeechOrTextToIsl(
+        'मुझे अभी डॉक्टर के पास जाना है',
+        'hi',
+        { isOnline: true, apiBaseUrl: 'http://localhost:8000' }
+      );
+      expect(hiOnline.sourceLanguage).toBe('hi');
+      expect(hiOnline.englishText).toBe('I have to go to the doctor now.');
+      expect(hiOnline.reverse.islGlossSequence).toEqual(['I', 'GO', 'DOCTOR', 'TODAY']);
+
+      // Pure English speech should not be sent for Telugu translation even if TE pill is selected
+      const asciiEnglish = await translateSpeechOrTextToIsl('I need water', 'te', {
+        isOnline: true,
+        apiBaseUrl: 'http://localhost:8000',
+      });
+      expect(asciiEnglish.sourceLanguage).toBe('en');
+      expect(asciiEnglish.englishText).toBe('I need water');
+      expect(asciiEnglish.reverse.islGlossSequence).toEqual(['I', 'NEED', 'WATER']);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });

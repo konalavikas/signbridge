@@ -682,10 +682,23 @@ export async function translateWithBackend(
     return { translatedText: text, usedLlm: false };
   }
 
+  // Avoid mixed-content block when an HTTPS page defaults to local HTTP backend URL.
+  if (
+    typeof window !== 'undefined' &&
+    window.location?.protocol === 'https:' &&
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(apiBaseUrl)
+  ) {
+    return { translatedText: text, usedLlm: false };
+  }
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 3500) : null;
+
   try {
     const response = await fetch(`${apiBaseUrl}/api/translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller?.signal,
       body: JSON.stringify({
         text: trimmed,
         target_language: targetLanguage,
@@ -705,5 +718,7 @@ export async function translateWithBackend(
     };
   } catch {
     return { translatedText: text, usedLlm: false };
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
   }
 }

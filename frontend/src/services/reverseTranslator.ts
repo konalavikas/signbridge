@@ -676,6 +676,17 @@ const SINGLE_TE_HI_TOKENS: Record<string, string> = {
   'ఇవ్వండి': 'please',
   'చేయండి': 'do',
   'చూపించండి': 'show',
+  'తినాలి': 'food',
+  'తాగాలి': 'water',
+  'తలనొప్పి': 'pain',
+  'తలనొప్పిగా': 'pain',
+  'చెప్పండి': 'speak',
+  'తీసుకోండి': 'take',
+  'వస్తారా': 'come',
+  'వస్తున్నావా': 'come',
+  'పిలవండి': 'call',
+  'చేశారా': 'do',
+  'తిన్నారా': 'food',
   'ఉంది': '',
   'ఉన్నాయి': '',
   'ఉన్నారు': '',
@@ -806,6 +817,15 @@ const SINGLE_TE_HI_TOKENS: Record<string, string> = {
   'दो': 'give',
   'करो': 'do',
   'करें': 'do',
+  'पीना': 'water',
+  'खाऊँगा': 'food',
+  'जाना': 'go',
+  'आना': 'come',
+  'बुलाओ': 'call',
+  'बुलाइए': 'call',
+  'बताओ': 'speak',
+  'बताइए': 'speak',
+  'सिर': 'pain',
   'रहा': '',
   'रही': '',
   'रहे': '',
@@ -1007,6 +1027,81 @@ export function translateToEnglishOffline(
   return { englishText: finalEnglish, translated: translatedAny };
 }
 
+const ROMANIZED_MARKER_SET = new Set(
+  Object.keys(ROMANIZED_TE_HI_TO_EN).filter((k) => k !== 'tea' && k !== 'chai' && k !== 'main')
+);
+
+function looksLikeRomanizedTeHi(text: string): boolean {
+  const words = text
+    .toLowerCase()
+    .replace(/[^\w\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  return words.some((w) => ROMANIZED_MARKER_SET.has(w));
+}
+
+async function translateWithPublicApi(
+  text: string,
+  sourceLanguage: 'te' | 'hi'
+): Promise<string | null> {
+  if (typeof fetch !== 'function') return null;
+
+  const isAcceptableEnglish = (candidate: string): boolean => {
+    const cleaned = candidate.replace(/^["'\u201c\u201d]+|["'\u201c\u201d]+$/g, '').trim();
+    if (!cleaned) return false;
+    if (/^MYMEMORY WARNING/i.test(cleaned) || /^PLEASE SELECT/i.test(cleaned)) return false;
+    if (detectScriptLanguage(cleaned)) return false;
+    if (cleaned.toLowerCase() === text.toLowerCase()) return false;
+    if (looksLikeRomanizedTeHi(cleaned)) return false;
+    return true;
+  };
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 5000) : null;
+
+  try {
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${sourceLanguage}|en`;
+    const resp = await fetch(url, { signal: controller?.signal });
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as {
+      responseData?: { translatedText?: string };
+      matches?: Array<{
+        translation?: string;
+        'created-by'?: string;
+        model?: string;
+      }>;
+    };
+
+    const matches = Array.isArray(data.matches) ? data.matches : [];
+    for (const m of matches) {
+      if (m['created-by'] === 'MT!' || m.model === 'neural') {
+        const candidate = (m.translation || '').replace(/^["']|["']$/g, '').trim();
+        if (isAcceptableEnglish(candidate)) {
+          return candidate;
+        }
+      }
+    }
+
+    const primary = (data.responseData?.translatedText || '').replace(/^["']|["']$/g, '').trim();
+    if (isAcceptableEnglish(primary)) {
+      return primary;
+    }
+
+    for (const m of matches) {
+      const candidate = (m.translation || '').replace(/^["']|["']$/g, '').trim();
+      if (isAcceptableEnglish(candidate)) {
+        return candidate;
+      }
+    }
+
+    return null;
+  } catch {
+    return null;
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
+  }
+}
+
 export async function translateSpeechOrTextToIsl(
   inputText: string,
   preferredSourceLang: SupportedLanguage,
@@ -1014,12 +1109,18 @@ export async function translateSpeechOrTextToIsl(
 ): Promise<MultilingualIslTranslation> {
   const trimmed = inputText.trim();
   const detected = detectScriptLanguage(trimmed);
-  const sourceLanguage: SupportedLanguage = detected ?? preferredSourceLang;
+  const exactAsciiRomanized =
+    !detected && preferredSourceLang !== 'en'
+      ? Boolean(findExactOfflineEnglishTranslation(trimmed, preferredSourceLang)) ||
+        looksLikeRomanizedTeHi(trimmed)
+      : false;
+  const sourceLanguage: SupportedLanguage =
+    detected ?? (exactAsciiRomanized ? preferredSourceLang : 'en');
 
   if (!trimmed) {
     return {
       originalText: inputText,
-      sourceLanguage,
+      sourceLanguage: detected ?? preferredSourceLang,
       englishText: '',
       wasTranslatedToEnglish: false,
       usedBackend: false,
@@ -1051,7 +1152,7 @@ export async function translateSpeechOrTextToIsl(
     };
   }
 
-  // 2. Backend translation (Gemini + GTX fallback) when online
+  // 2. Backend translation (Gemini + GTX + MyMemory) when online, then CORS-open MyMemory fallback
   let englishText = '';
   let usedBackend = false;
   const isOnline = options?.isOnline ?? true;
@@ -1064,9 +1165,16 @@ export async function translateSpeechOrTextToIsl(
       englishText = candidate;
       usedBackend = true;
     }
+
+    if (!englishText && (sourceLanguage === 'te' || sourceLanguage === 'hi') && detected) {
+      const publicCandidate = await translateWithPublicApi(trimmed, sourceLanguage);
+      if (publicCandidate) {
+        englishText = publicCandidate;
+      }
+    }
   }
 
-  // 3. Offline dictionary/phrase fallback if backend unreachable or returned untranslated text
+  // 3. Offline dictionary/phrase fallback if backend & public MT are unreachable or returned untranslated text
   if (!englishText) {
     const offline = translateToEnglishOffline(trimmed, sourceLanguage);
     englishText = offline.englishText;

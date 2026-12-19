@@ -106,3 +106,27 @@ def test_translate_telugu_to_english_falls_back_to_gtx_without_gemini(monkeypatc
     data = resp.json()
     assert data["translated_text"] == "Please help me."
     assert data["used_llm"] is False
+
+
+def test_translate_falls_back_to_mymemory_when_gtx_rate_limits(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    async def fake_gtx(text: str, source_language: str, target_language: str):
+        return None
+
+    async def fake_mymemory(text: str, source_language: str, target_language: str):
+        assert source_language == "hi"
+        assert target_language == "en"
+        return "I am going home."
+
+    monkeypatch.setattr("app.services.sentence_refiner._translate_with_gtx", fake_gtx)
+    monkeypatch.setattr("app.services.sentence_refiner._translate_with_mymemory", fake_mymemory)
+
+    resp = client.post(
+        "/api/translate",
+        json={"text": "मैं घर जा रहा हूँ", "target_language": "en", "source_language": "hi"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["translated_text"] == "I am going home."
+    assert data["used_llm"] is False
